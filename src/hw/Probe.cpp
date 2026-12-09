@@ -4,8 +4,28 @@
 
 namespace ast::Probes {
 
+namespace {
+QString g_standInName, g_standInFirmware;
+}
+
+void useStandIn(const QString &name, const QString &firmware) {
+    g_standInName = name;
+    g_standInFirmware = firmware;
+    SimulatedLink::setStatusOverride(ProbeStatus{name, firmware, -1});
+}
+
 QList<ProbeInfo> enumerate() {
     QList<ProbeInfo> out;
+    if (!g_standInName.isEmpty()) {
+        ProbeInfo p;
+        p.kind = ProbeInfo::StLink;
+        p.standIn = true;
+        p.name = g_standInName;
+        p.detail = QStringLiteral("USB 066DFF…5767");
+        p.id = QStringLiteral("stlink:guide");
+        out << p;
+        return out;
+    }
     for (const auto &u : UsbDevice::enumerate(0x0483, StLinkSwim::supportedPids())) {
         ProbeInfo p;
         p.kind = ProbeInfo::StLink;
@@ -27,7 +47,7 @@ QList<ProbeInfo> enumerate() {
 }
 
 std::unique_ptr<SwimLink> open(const ProbeInfo &info, const Device &dev) {
-    if (info.kind == ProbeInfo::Simulator) return std::make_unique<SimulatedLink>(dev);
+    if (info.kind == ProbeInfo::Simulator || info.standIn) return std::make_unique<SimulatedLink>(dev);
     return std::make_unique<StLinkSwim>(info.usb);
 }
 

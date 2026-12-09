@@ -27,6 +27,8 @@ public:
     /// Fault injection: writes to these flash/EEPROM addresses are silently ignored
     /// (like a defective cell), so verify will report a difference there.
     static void setStuckAddresses(const QVector<uint32_t> &addrs);
+    /// What status() reports (guide screenshots show the simulator as an ST-LINK).
+    static void setStatusOverride(const ProbeStatus &s);
 
 private:
     void writeByte(uint32_t addr, uint8_t v);

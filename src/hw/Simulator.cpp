@@ -4,6 +4,7 @@
 #include <QMutex>
 #include <QThread>
 #include <atomic>
+#include <optional>
 
 namespace ast {
 
@@ -81,7 +82,12 @@ void SimulatedLink::connect(bool highSpeed, OpContext &ctx) {
 
 void SimulatedLink::disconnect(bool) { m_connected = false; }
 
+static std::optional<ProbeStatus> g_statusOverride;
+
+void SimulatedLink::setStatusOverride(const ProbeStatus &s) { g_statusOverride = s; }
+
 ProbeStatus SimulatedLink::status() {
+    if (g_statusOverride) return *g_statusOverride;
     return {QStringLiteral("Simulator"), QStringLiteral("virtual SWIM"), 3.30};
 }
 

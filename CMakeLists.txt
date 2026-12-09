@@ -81,6 +81,25 @@ elseif(WIN32)
 endif()
 endif()
 
+# Developer tool that renders the usage-guide screenshots (docs/guide); not shipped.
+option(AST_BUILD_GUIDE "Build the guide screenshot tool" OFF)
+if(AST_BUILD_APP AND AST_BUILD_GUIDE)
+    get_target_property(_app_sources ASTProgrammer SOURCES)
+    list(FILTER _app_sources EXCLUDE REGEX "(main\.cpp|\.rc|\.obj|qrc_.*)$")
+    qt_add_executable(astguide tools/guide_shots.cpp ${_app_sources})
+    target_include_directories(astguide PRIVATE src)
+    target_link_libraries(astguide PRIVATE astcore Qt6::Widgets)
+    qt_add_resources(astguide "guideicon"
+        PREFIX "/"
+        BASE resources
+        FILES
+            resources/icons/app_16.png  resources/icons/app_20.png  resources/icons/app_24.png
+            resources/icons/app_32.png  resources/icons/app_40.png  resources/icons/app_48.png
+            resources/icons/app_64.png  resources/icons/app_128.png resources/icons/app_256.png
+            resources/icons/app_512.png
+    )
+endif()
+
 # ---------------------------------------------------------------------------
 # Command-line programmer (same core as the GUI; for scripts and production lines)
 # ---------------------------------------------------------------------------

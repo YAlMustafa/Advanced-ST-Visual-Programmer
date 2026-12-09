@@ -8,6 +8,10 @@ Developed by **Y. AlMustafa**.
 **It works without ST software.** The app talks to ST-LINK/V2, V2-1 and V3 probes over USB itself, using
 the Windows WinUSB API and the SWIM protocol. It needs no STVP, no `STVP_CmdLine.exe`, no ST DLLs and no libusb.
 
+**New here?** The [step-by-step guide](docs/guide/README.md) walks through choosing a device, loading
+the program and data files, enabling read-out protection, auto mode and saving a project, with
+screenshots.
+
 ## Features
 
 | Area | What you get |
@@ -80,6 +84,9 @@ src/hw     WinUSB transport, ST-LINK protocol, STM8 flash algorithms, simulator
 src/app    session model, background job runner
 src/ui     Qt widgets: hex view, option bytes, target/production panels, log, palette
 tests      headless tests: the flash algorithms run against the simulator for each device family
+tools      icon generator, guide screenshot tool (astguide) and annotator
+docs/guide step-by-step usage guide with screenshots
+installer  Inno Setup script
 ```
 
 ## Command-line options
