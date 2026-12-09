@@ -425,6 +425,7 @@ void MainWindow::buildActions() {
                            tr("<h3>AST Programmer %1</h3><p>A modern STM8 programming workstation.</p>"
                               "<p>Talks to ST-LINK/V2, V2-1 and V3 probes directly over USB (WinUSB) using the SWIM "
                               "protocol — no STVP, STM8 toolset or ST DLLs required.</p>"
+                              "<p>Developed by <b>Y. AlMustafa</b>.</p>"
                               "<p>Built with Qt %2.</p>").arg(QApplication::applicationVersion(), qVersion()));
     });
 }

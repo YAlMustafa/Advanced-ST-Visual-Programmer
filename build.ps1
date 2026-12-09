@@ -8,7 +8,9 @@ param(
     [string]$Ninja = "C:\Qt\Tools\Ninja",
     [string]$Config = "Release",
     [switch]$CoreOnly,
-    [switch]$Deploy
+    [switch]$Deploy,
+    [switch]$Installer,
+    [string]$Iscc = "C:\Program Files\Inno Setup 7\ISCC.exe"
 )
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
@@ -29,6 +31,7 @@ if ($Deploy -and -not $CoreOnly) {
     $dist = Join-Path $root "dist\ASTProgrammer"
     New-Item -ItemType Directory -Force $dist | Out-Null
     Copy-Item (Join-Path $build "ASTProgrammer.exe") $dist -Force
+    Copy-Item (Join-Path $build "astprog.exe") $dist -Force
     & "$QtDir\bin\windeployqt.exe" --release --no-translations --no-system-d3d-compiler --no-opengl-sw (Join-Path $dist "ASTProgrammer.exe")
     foreach ($dll in "libgcc_s_seh-1.dll", "libstdc++-6.dll", "libwinpthread-1.dll") {
         Copy-Item (Join-Path "$MinGW\bin" $dll) $dist -Force
@@ -42,4 +45,12 @@ if ($Deploy -and -not $CoreOnly) {
         }
     }
     Write-Host "Portable build ready in $dist"
+}
+
+if ($Installer) {
+    if (-not $Deploy) { Write-Error "-Installer needs -Deploy (the installer packages dist\ASTProgrammer)"; exit 1 }
+    if (-not (Test-Path $Iscc)) { Write-Error "Inno Setup compiler not found at $Iscc (pass -Iscc <path>)"; exit 1 }
+    $version = [regex]::Match((Get-Content (Join-Path $root "CMakeLists.txt") -Raw), 'project\(\S+\s+VERSION\s+([\d.]+)').Groups[1].Value
+    & $Iscc "/DMyAppVersion=$version" (Join-Path $root "installer\ASTProgrammer.iss")
+    if ($LASTEXITCODE) { exit $LASTEXITCODE }
 }

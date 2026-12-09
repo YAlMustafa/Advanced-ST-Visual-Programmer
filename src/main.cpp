@@ -1,5 +1,6 @@
 #include "ui/MainWindow.h"
 #include "ui/Theme.h"
+#include "ui/Icons.h"
 #include "hw/Simulator.h"
 #include <QApplication>
 #include <QCommandLineParser>
@@ -14,6 +15,7 @@ int main(int argc, char *argv[]) {
     QApplication::setOrganizationName("AST");
     QApplication::setApplicationName("AST Programmer");
     QApplication::setApplicationVersion("1.0.0");
+    QApplication::setWindowIcon(ast::Icons::appIcon());
 
     QCommandLineParser cli;
     cli.setApplicationDescription("Modern STM8 programmer with native ST-LINK (SWIM) support");

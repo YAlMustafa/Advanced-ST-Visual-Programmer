@@ -52,6 +52,33 @@ qt_add_executable(ASTProgrammer
 )
 target_link_libraries(ASTProgrammer PRIVATE astcore Qt6::Widgets)
 set_target_properties(ASTProgrammer PROPERTIES WIN32_EXECUTABLE ON)
+# Application icon: PNGs for the window/title bar, .ico embedded in the exe.
+# Regenerate both with: python tools/make_icon.py
+qt_add_resources(ASTProgrammer "appicon"
+    PREFIX "/"
+    BASE resources
+    FILES
+        resources/icons/app_16.png  resources/icons/app_20.png  resources/icons/app_24.png
+        resources/icons/app_32.png  resources/icons/app_40.png  resources/icons/app_48.png
+        resources/icons/app_64.png  resources/icons/app_128.png resources/icons/app_256.png
+        resources/icons/app_512.png
+)
+if(MINGW)
+    # windres mangles target include paths containing spaces, so compile the
+    # .rc on its own (it needs no includes) and link the resulting object.
+    set(_app_rc_obj ${CMAKE_CURRENT_BINARY_DIR}/app_rc.obj)
+    add_custom_command(
+        OUTPUT ${_app_rc_obj}
+        COMMAND ${CMAKE_RC_COMPILER} -O coff -i app.rc -o ${_app_rc_obj}
+        WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/resources
+        DEPENDS resources/app.rc resources/app.ico
+        COMMENT "Compiling application icon resource"
+        VERBATIM)
+    set_source_files_properties(${_app_rc_obj} PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE)
+    target_sources(ASTProgrammer PRIVATE ${_app_rc_obj})
+elseif(WIN32)
+    target_sources(ASTProgrammer PRIVATE resources/app.rc)
+endif()
 endif()
 
 # ---------------------------------------------------------------------------
