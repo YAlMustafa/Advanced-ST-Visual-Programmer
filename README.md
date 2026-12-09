@@ -12,6 +12,8 @@ the Windows WinUSB API and the SWIM protocol. It needs no STVP, no `STVP_CmdLine
 the program and data files, enabling read-out protection, auto mode and saving a project, with
 screenshots.
 
+[![Programming two chips in auto mode](docs/guide/images/10_auto_pass.png)](docs/guide/README.md)
+
 ## Features
 
 | Area | What you get |

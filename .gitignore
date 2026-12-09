@@ -3,4 +3,3 @@ dist/
 *.user
 .qtcreator/
 board-backups/
-docs/guide/images/
