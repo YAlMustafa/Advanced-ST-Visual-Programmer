@@ -3,8 +3,6 @@
 A modern STM8 programming workstation and a replacement for ST Visual Programmer (STVP).
 It is written in C++17 with Qt 6 Widgets.
 
-Developed by **Y. AlMustafa**.
-
 **It works without ST software.** The app talks to ST-LINK/V2, V2-1 and V3 probes over USB itself, using
 the Windows WinUSB API and the SWIM protocol. It needs no STVP, no `STVP_CmdLine.exe`, no ST DLLs and no libusb.
 
