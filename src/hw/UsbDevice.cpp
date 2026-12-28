@@ -64,7 +64,7 @@ static void enumerateGuid(const GUID &guid, uint16_t vid, const QList<uint16_t> 
         if (!m.hasMatch()) continue;
         uint16_t v = uint16_t(m.captured(1).toUInt(nullptr, 16));
         uint16_t p = uint16_t(m.captured(2).toUInt(nullptr, 16));
-        if (v != vid || !pids.contains(p)) continue;
+        if (v != vid || (!pids.isEmpty() && !pids.contains(p))) continue;
         const QString serial = m.captured(3);
         const QString key = QStringLiteral("%1:%2:%3").arg(v).arg(p).arg(serial.toLower());
         if (seen.contains(key)) continue;
@@ -174,6 +174,54 @@ int UsbDevice::bulkRead(uint8_t ep, uint8_t *data, int len, int timeoutMs) {
     return int(done);
 }
 
+int UsbDevice::control(uint8_t requestType, uint8_t request, uint16_t value, uint16_t index, uint8_t *data, int len, int timeoutMs) {
+    if (!d->usb) { m_lastError = QStringLiteral("device not open"); return -1; }
+    ULONG t = ULONG(timeoutMs);
+    WinUsb_SetPipePolicy(d->usb, 0, PIPE_TRANSFER_TIMEOUT, sizeof(t), &t);
+    WINUSB_SETUP_PACKET setup{};
+    setup.RequestType = requestType;
+    setup.Request = request;
+    setup.Value = value;
+    setup.Index = index;
+    setup.Length = USHORT(len);
+    ULONG done = 0;
+    if (!WinUsb_ControlTransfer(d->usb, setup, data, ULONG(len), &done, nullptr)) {
+        m_lastError = winError(GetLastError());
+        return -1;
+    }
+    return int(done);
+}
+
+QStringList UsbDevice::alternateSettingNames() {
+    QStringList out;
+    if (!d->usb) return out;
+    USB_INTERFACE_DESCRIPTOR ifd{};
+    for (UCHAR alt = 0; WinUsb_QueryInterfaceSettings(d->usb, alt, &ifd); ++alt) {
+        uint8_t buf[512];
+        ULONG n = 0;
+        QString name;
+        if (ifd.iInterface && WinUsb_GetDescriptor(d->usb, USB_STRING_DESCRIPTOR_TYPE, ifd.iInterface, 0x0409, buf, sizeof buf, &n) && n > 2)
+            name = QString::fromUtf16(reinterpret_cast<const char16_t *>(buf + 2), qsizetype(n - 2) / 2);
+        out << name;
+        if (alt == 31) break;
+    }
+    return out;
+}
+
+bool UsbDevice::selectAlternateSetting(int alt) {
+    if (d->usb && WinUsb_SetCurrentAlternateSetting(d->usb, UCHAR(alt))) return true;
+    m_lastError = winError(GetLastError());
+    return false;
+}
+
+QByteArray UsbDevice::configurationDescriptor() {
+    QByteArray b(1024, 0);
+    ULONG n = 0;
+    if (!d->usb || !WinUsb_GetDescriptor(d->usb, USB_CONFIGURATION_DESCRIPTOR_TYPE, 0, 0, reinterpret_cast<PUCHAR>(b.data()), ULONG(b.size()), &n)) return {};
+    b.resize(qsizetype(n));
+    return b;
+}
+
 #else // ---------------------------------------------------------------- non-Windows stub
 
 QList<UsbDeviceInfo> UsbDevice::enumerate(uint16_t, const QList<uint16_t> &) { return {}; }
@@ -187,6 +235,10 @@ QString UsbDevice::describePipes() { return QStringLiteral("unsupported"); }
 bool UsbDevice::resetPipe(uint8_t) { return false; }
 int UsbDevice::bulkWrite(uint8_t, const uint8_t *, int, int) { return -1; }
 int UsbDevice::bulkRead(uint8_t, uint8_t *, int, int) { return -1; }
+int UsbDevice::control(uint8_t, uint8_t, uint16_t, uint16_t, uint8_t *, int, int) { return -1; }
+QStringList UsbDevice::alternateSettingNames() { return {}; }
+bool UsbDevice::selectAlternateSetting(int) { return false; }
+QByteArray UsbDevice::configurationDescriptor() { return {}; }
 
 #endif
 

@@ -15,7 +15,7 @@ struct Segment {
 };
 using Image = QVector<Segment>;
 
-enum class ImageFormat { IntelHex, SRecord, Binary };
+enum class ImageFormat { IntelHex, SRecord, Binary, Elf };
 
 class FormatError : public std::runtime_error {
 public:

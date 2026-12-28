@@ -40,7 +40,7 @@
 
 namespace ast {
 
-static const char *kFileFilter = "Firmware images (*.hex *.ihx *.s19 *.s28 *.s37 *.srec *.mot *.bin);;"
+static const char *kFileFilter = "Firmware images (*.hex *.ihx *.s19 *.s28 *.s37 *.srec *.mot *.bin *.elf *.out);;"
                                  "Intel HEX (*.hex *.ihx);;Motorola S-record (*.s19 *.s28 *.s37 *.srec *.mot);;"
                                  "Binary (*.bin);;All files (*)";
 
@@ -351,7 +351,7 @@ void MainWindow::buildActions() {
         if (currentArea() == AreaKind::Option) saveAreaDialog(AreaKind::Option);
         else saveAreaDialog(currentArea());
     });
-    A["quit"] = act(tr("File"), tr("Exit"), "", QKeySequence::Quit, [this] { close(); });
+    A["quit"] = act(tr("File"), tr("Exit"), "", QKeySequence::Quit, [this] { window()->close(); });
     // Edit
     A["undo"] = act(tr("Edit"), tr("Undo"), "undo", QKeySequence::Undo, [this] { if (auto *h = currentHex()) h->undoStack()->undo(); });
     A["redo"] = act(tr("Edit"), tr("Redo"), "redo", QKeySequence::Redo, [this] { if (auto *h = currentHex()) h->undoStack()->redo(); });
@@ -426,7 +426,8 @@ void MainWindow::buildActions() {
                               "<p>Talks to ST-LINK/V2, V2-1 and V3 probes directly over USB (WinUSB) using the SWIM "
                               "protocol — no STVP, STM8 toolset or ST DLLs required.</p>"
                               "<p>Developed by <b>Y. AlMustafa</b>.</p>"
-                              "<p>Built with Qt %2.</p>").arg(QApplication::applicationVersion(), qVersion()));
+                              "<p>Uses Qt %2, © The Qt Company Ltd. and other contributors, under the GNU LGPL version 3. "
+                              "The licence texts are in the folder <i>licenses</i> next to the program.</p>").arg(QApplication::applicationVersion(), qVersion()));
     });
 }
 
@@ -682,7 +683,7 @@ void MainWindow::saveSettings() {
     s.setValue("seq/hs", q.highSpeed);
     s.setValue("seq/stopOnVerifyFail", q.stopOnVerifyFail);
     s.setValue("seq/autoUnprotect", q.autoUnprotect);
-    s.setValue("geometry", saveGeometry());
+    if (isWindow()) s.setValue("geometry", saveGeometry()); // inside the shell window that one stores it
     s.setValue("windowState", saveState());
 }
 
@@ -793,7 +794,9 @@ void MainWindow::toggleTheme() {
     Theme::apply(*qApp, m_dark);
     refreshIcons();
     refreshAll();
+    m_log->refresh();
     QSettings().setValue("theme", m_dark ? "dark" : "light");
+    emit themeChanged();
 }
 
 // =============================================================================================

@@ -1,10 +1,12 @@
 # AST Programmer
 
-A modern STM8 programming workstation and a replacement for ST Visual Programmer (STVP).
+A modern programming workstation for **STM8 and STM32**: a replacement for ST Visual Programmer (STVP) and,
+for everyday work, STM32CubeProgrammer.
 It is written in C++17 with Qt 6 Widgets.
 
-**It works without ST software.** The app talks to ST-LINK/V2, V2-1 and V3 probes over USB itself, using
-the Windows WinUSB API and the SWIM protocol. It needs no STVP, no `STVP_CmdLine.exe`, no ST DLLs and no libusb.
+**It has its own drivers.** The app talks to ST-LINK/V2, V2-1 and V3 probes over USB itself, using
+the Windows WinUSB API and the SWIM protocol. For STM8 it needs no STVP, no `STVP_CmdLine.exe`, no ST DLLs and no libusb.
+For STM32 it speaks SWD/JTAG, UART and USB DFU itself and uses [device files by ST](#stm32-device-files).
 
 **New here?** The [step-by-step guide](docs/guide/README.md) walks through choosing a device, loading
 the program and data files, enabling read-out protection, auto mode and saving a project, with
@@ -12,7 +14,47 @@ screenshots.
 
 [![Programming two chips in auto mode](docs/guide/images/10_auto_pass.png)](docs/guide/README.md)
 
-## Features
+## STM32
+
+Switch with **STM8 | STM32** at the top right. See the [STM32 guide](docs/guide/STM32.md).
+
+[![Programming an STM32](docs/guide/images/stm32_programming.png)](docs/guide/STM32.md)
+
+| Area | What you get |
+|---|---|
+| **Connections** | ST-LINK V2/V2-1/V3 (SWD and JTAG), J-Link, UART and USB DFU bootloaders. I2C, SPI and CAN through a STLINK-V3 and ST's command-line tool. A simulator. |
+| **Devices** | All 106 device types in ST's database, found automatically. 101 of them have internal flash; for STM32MP and N6 only memory access and external loaders. |
+| **Never blocks** | All hardware access runs on its own thread. You can cancel at any time, and an unplugged or stuck probe never freezes the window. |
+| **Fast** | The device compares its flash with your files itself, and only changed sectors are written. |
+| **Files** | Several HEX, S19, BIN and ELF files at once, and programming again after every build. |
+| **Tools** | Memory editor with live view, option bytes with descriptions, core registers and fault analysis, SWO console, external flash loaders, production mode with serial numbers. |
+| **Command line** | `astprog stm32 --help` |
+
+**Tested so far:** every flash algorithm on a simulated core, and the UART and USB protocols against simulated bootloaders.
+Not yet tested with real probes and boards; try a spare board first.
+
+### STM32 device files
+
+The device descriptions and flash algorithms come from STMicroelectronics (licence SLA0048) and are not part of this
+repository. The app finds them in an installed STM32CubeProgrammer, or in the folder `stm32pack` next to the program.
+`build.ps1 -Deploy` creates that folder, with the licence text. If you pass the program on, keep that text with it. The files
+may only be used with devices made by or for STMicroelectronics.
+
+## What you have to install yourself
+
+These programs belong to other companies and are **not included**. Install only what your connection needs:
+
+| You want to use | Install | From |
+|---|---|---|
+| ST-LINK | ST's USB driver, `stsw-link009`. Not needed if STM32CubeProgrammer or another ST tool already installed it. | [st.com](https://www.st.com/en/development-tools/stsw-link009.html) |
+| J-Link | SEGGER's J-Link Software, which contains `JLink_x64.dll` | [segger.com](https://www.segger.com/downloads/jlink/) |
+| I2C, SPI or CAN (with a STLINK-V3) | STM32CubeProgrammer, for its command-line tool | [st.com](https://www.st.com/en/development-tools/stm32cubeprog.html) |
+| STM32, if there is no `stm32pack` folder next to the program (for example when you build it yourself) | STM32CubeProgrammer, for its [device files](#stm32-device-files) | [st.com](https://www.st.com/en/development-tools/stm32cubeprog.html) |
+
+STM8 needs only the ST-LINK driver. UART and the simulator need nothing. USB (DFU) needs the WinUSB driver for the device.
+The app finds these programs by itself in their usual folders. Each has its own licence, which you accept when you install it.
+
+## Features (STM8)
 
 | Area | What you get |
 |---|---|
@@ -30,11 +72,11 @@ screenshots.
 
 ## Building
 
-You need Qt 6 (MinGW kit), CMake ≥ 3.21 and Ninja. All of these come with the Qt online installer.
+You need Qt 6 (MinGW kit, with the *Serial Port* module), CMake ≥ 3.21 and Ninja. All of these come with the Qt online installer.
 
 ```powershell
 .\build.ps1            # build the app and the tests, then run the tests
-.\build.ps1 -Deploy    # also make a portable folder: dist\ASTProgrammer
+.\build.ps1 -Deploy    # also make a portable folder: dist\ASTProgrammer (with stm32pack)
 ```
 
 The default paths are `C:\Qt\6.10.1\mingw_64` and `C:\Qt\Tools\mingw1310_64`. Override them with `-QtDir` / `-MinGW` if your install differs.
@@ -81,13 +123,32 @@ PRESENT/ABSENT once, and `astprog watch -d STM8L151G6 -v` prints every change (a
 ```
 src/core   file formats, device database, option-byte definitions, memory buffers (no GUI)
 src/hw     WinUSB transport, ST-LINK protocol, STM8 flash algorithms, simulator
+src/stm32  STM32: device database, flash loaders, ST-LINK/J-Link/UART/DFU, option bytes, core emulator for tests
 src/app    session model, background job runner
+src/ui32   STM32 workspace, and the window that holds both workspaces
+src/cli    command-line tool (astprog)
 src/ui     Qt widgets: hex view, option bytes, target/production panels, log, palette
-tests      headless tests: the flash algorithms run against the simulator for each device family
-tools      icon generator, guide screenshot tool (astguide) and annotator
+tests      headless tests: the flash algorithms run against the simulator for each device family; ui32_tests drives the STM32 window
+licenses   licence texts of Qt and the GCC runtime
+tools      icon generator, licence text collector (make_notices.py), guide screenshot tool (astguide) and annotator
 docs/guide step-by-step usage guide with screenshots
 installer  Inno Setup script
 ```
+
+## Licence
+
+AST Programmer's own code is open source under the [MIT licence](LICENSE). Parts made by others keep their own licences:
+
+| Part | Licence |
+|---|---|
+| Qt | LGPL version 3 |
+| GCC and MinGW-w64 runtime | GPL version 3 with the GCC Runtime Library Exception, and permissive licences |
+| STM32 device files (`stm32pack`, not in this repository) | SLA0048 by STMicroelectronics: not open source, only for ST devices |
+
+The texts and links to the source code are in [licenses](licenses/THIRD-PARTY-NOTICES.txt). `build.ps1 -Deploy` puts them into the
+portable folder; keep them there when you pass the program on. After changing the Qt version, run `python tools/make_notices.py`.
+
+AST Programmer is not made, approved or endorsed by STMicroelectronics.
 
 ## Command-line options
 
@@ -99,3 +160,5 @@ installer  Inno Setup script
 `--device STM8L151G6` selects the target device at startup.
 `--auto` turns auto mode on at startup (load the files on the same command line).
 `--stop-on-diff` starts with **On difference = Stop the sequence**.
+`--stm32` / `--stm8` opens that workspace.
+`--connection stlink` (or `COM5`, `sim`, part of a serial number) selects the STM32 connection.

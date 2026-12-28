@@ -1,0 +1,60 @@
+AST Programmer - third-party notices
+====================================
+
+AST Programmer's own code is Copyright (C) 2026 Y. AlMustafa, under the MIT licence:
+AST-Programmer-LICENSE.txt here, or LICENSE in the source code. That licence does not cover the parts
+made by others below. Each of them keeps its own licence.
+
+
+Qt 6.10.1
+---------
+Files:    Qt6*.dll and the plugins in the folders generic, iconengines, imageformats, networkinformation,
+          platforms, styles and tls
+Owner:    Copyright (C) The Qt Company Ltd. and other contributors
+Licence:  GNU Lesser General Public License version 3: LGPL-3.0.txt, which adds to GPL-3.0.txt
+Source:   https://download.qt.io/archive/qt/6.10/6.10.1/single/
+
+This program uses the Qt libraries under the LGPL version 3. Qt is used unmodified and as separate DLL
+files, so you may replace them with your own compatible build of Qt. You may modify Qt for your own use
+and reverse engineer the program to debug such modifications.
+
+Qt itself contains components by others. They are listed with their licences in Qt-third-party.txt.
+Among them:
+  - Portions of this software are copyright (C) The FreeType Project (https://freetype.org).
+    All rights reserved.
+  - This software is based in part on the work of the Independent JPEG Group.
+
+
+GCC runtime libraries 13.1.0
+----------------------------
+Files:    libgcc_s_seh-1.dll, libstdc++-6.dll
+Owner:    Copyright (C) Free Software Foundation, Inc.
+Licence:  GNU General Public License version 3 (GPL-3.0.txt) with the GCC Runtime Library Exception
+          version 3.1 (GCC-runtime-exception.txt)
+Source:   https://ftp.gnu.org/gnu/gcc/gcc-13.1.0/
+
+
+MinGW-w64 runtime and winpthreads
+---------------------------------
+Files:    libwinpthread-1.dll, and start-up code inside the programs
+Owner:    Copyright (C) the mingw-w64 project and others
+Licence:  mingw-w64-runtime.txt, winpthreads.txt
+Source:   https://www.mingw-w64.org/source/
+
+
+STM32 device files (not open source)
+------------------------------------
+Files:    everything in the folder stm32pack, if it is there
+Owner:    STMicroelectronics
+Licence:  SLA0048: stm32pack\LICENSE-STMicroelectronics-SLA0048.txt
+
+These files may only be used with devices made by or for STMicroelectronics, must stay together with
+their licence text, and must not be placed under an open-source licence. AST Programmer is not made,
+approved or endorsed by STMicroelectronics.
+
+
+Not included
+------------
+STM32CubeProgrammer with its command-line tool (STMicroelectronics), the J-Link software (SEGGER) and the
+USB drivers do not come with this program. Users who need them install them themselves, under the
+licences of those companies.

@@ -4,6 +4,7 @@
 #include "core/OptionBytes.h"
 #include "hw/Simulator.h"
 #include "hw/Stm8Target.h"
+#include <QElapsedTimer>
 #include <cstdio>
 #include <functional>
 
@@ -27,6 +28,26 @@ static void test(const char *name, const std::function<void()> &fn) {
 }
 
 int main() {
+    test("Large image parsing: overlaps, order, speed", [] {
+        QByteArray big(3 * 1024 * 1024, 0);
+        for (int i = 0; i < big.size(); ++i) big[i] = char(i * 31 + (i >> 9));
+        const QByteArray hex = HexFile::writeIntelHex({{0x08000000, big}}), srec = HexFile::writeSRecord({{0x08000000, big}});
+        QElapsedTimer t;
+        t.start();
+        const Image a = HexFile::parseIntelHex(hex), b = HexFile::parseSRecord(srec);
+        CHECK(t.elapsed() < 3000);
+        CHECK(a.size() == 1 && a[0].addr == 0x08000000 && a[0].bytes == big);
+        CHECK(b.size() == 1 && b[0].bytes == big);
+        // later chunks win, whatever their order; gaps stay gaps
+        const Image n = HexFile::normalize({{0x100, "aaaaaaaa"}, {0x200, "zz"}, {0x0FE, "bbbb"}, {0x106, "cccc"}, {0x102, "d"}, {0x300, ""}});
+        CHECK(n.size() == 2 && n[0].addr == 0xFE && n[0].bytes == "bbbbdaaacccc" && n[1].addr == 0x200 && n[1].bytes == "zz");
+        bool bad = false;
+        try { HexFile::normalize({{0xFFFFFFFE, "1234"}}); } catch (const FormatError &) { bad = true; }
+        CHECK(bad);
+        bad = false;
+        try { HexFile::parseIntelHex(":00000004FC\n"); } catch (const FormatError &) { bad = true; }
+        CHECK(bad); // address record without an address
+    });
     test("Intel HEX round trip with extended addresses", [] {
         Image img;
         QByteArray a(300, 0); for (int i = 0; i < a.size(); ++i) a[i] = char(i * 7);

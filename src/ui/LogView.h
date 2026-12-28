@@ -15,6 +15,8 @@ public:
     explicit LogView(QWidget *parent = nullptr);
     void append(LogLevel level, const QString &msg);
     void clear();
+    /// Draws all lines again, for example after a theme change.
+    void refresh() { render(); }
     QString plainText() const;
 
 private:

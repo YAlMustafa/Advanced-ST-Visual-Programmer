@@ -1,7 +1,8 @@
 #include "HexFile.h"
+#include "ElfFile.h"
 #include <QFileInfo>
 #include <algorithm>
-#include <map>
+#include <cstring>
 
 namespace ast::HexFile {
 
@@ -20,28 +21,49 @@ static int hexByte(const QByteArray &s, int i, int line) {
 }
 
 Image normalize(Image chunks) {
-    // Paint bytes into an ordered map of runs; simple & robust for MCU-sized images.
-    std::map<uint32_t, uint8_t> bytes;
-    for (const auto &c : chunks)
-        for (int i = 0; i < c.bytes.size(); ++i) bytes[c.addr + uint32_t(i)] = uint8_t(c.bytes[i]);
+    // 1. union of all address ranges, 2. paint the chunks into it in their original order.
+    QVector<QPair<quint64, quint64>> ranges;
+    for (const auto &c : std::as_const(chunks)) {
+        if (c.bytes.isEmpty()) continue;
+        const quint64 end = quint64(c.addr) + quint64(c.bytes.size());
+        if (end > (quint64(1) << 32)) throw FormatError(QStringLiteral("data beyond the 32-bit address range"));
+        if (!ranges.isEmpty() && ranges.back().second == c.addr) ranges.back().second = end; // the usual case
+        else ranges.push_back({c.addr, end});
+    }
+    std::sort(ranges.begin(), ranges.end());
+    QVector<QPair<quint64, quint64>> merged;
+    for (const auto &r : std::as_const(ranges)) {
+        if (!merged.isEmpty() && r.first <= merged.back().second) merged.back().second = std::max(merged.back().second, r.second);
+        else merged.push_back(r);
+    }
     Image out;
-    for (auto it = bytes.begin(); it != bytes.end(); ++it) {
-        if (out.isEmpty() || out.back().end() != it->first) {
-            Segment s; s.addr = it->first; out.push_back(s);
-        }
-        out.back().bytes.append(char(it->second));
+    for (const auto &r : std::as_const(merged)) out.push_back({uint32_t(r.first), QByteArray(qsizetype(r.second - r.first), '\0')});
+    qsizetype i = 0;
+    for (const auto &c : std::as_const(chunks)) {
+        if (c.bytes.isEmpty()) continue;
+        auto hit = [&](qsizetype k) { return k < merged.size() && c.addr >= merged[k].first && c.addr < merged[k].second; };
+        if (!hit(i)) i = std::upper_bound(merged.begin(), merged.end(), quint64(c.addr), [](quint64 a, const auto &r) { return a < r.first; }) - merged.begin() - 1;
+        memcpy(out[i].bytes.data() + (c.addr - out[i].addr), c.bytes.constData(), size_t(c.bytes.size()));
     }
     return out;
+}
+
+/// Calls fn(line, number) for every line without copying the whole text.
+template <class F> static void eachLine(const QByteArray &text, F fn) {
+    int n = 0;
+    for (qsizetype p = 0; p < text.size();) {
+        qsizetype e = text.indexOf('\n', p);
+        if (e < 0) e = text.size();
+        if (!fn(QByteArray::fromRawData(text.constData() + p, e - p).trimmed(), ++n)) return;
+        p = e + 1;
+    }
 }
 
 Image parseIntelHex(const QByteArray &text) {
     Image chunks;
     uint32_t base = 0;
-    const auto lines = text.split('\n');
-    for (int n = 0; n < lines.size(); ++n) {
-        QByteArray line = lines[n].trimmed();
-        const int ln = n + 1;
-        if (line.isEmpty()) continue;
+    eachLine(text, [&](const QByteArray &line, int ln) {
+        if (line.isEmpty()) return true;
         if (line[0] != ':') throw FormatError(QStringLiteral("record must start with ':'"), ln);
         int len = hexByte(line, 1, ln);
         if (line.size() < 11 + len * 2) throw FormatError(QStringLiteral("record too short"), ln);
@@ -54,23 +76,24 @@ Image parseIntelHex(const QByteArray &text) {
         for (int i = 0; i < len; ++i) data[i] = char(hexByte(line, 9 + i * 2, ln));
         switch (type) {
         case 0x00: chunks.push_back({base + addr, data}); break;
-        case 0x01: return normalize(chunks);
-        case 0x02: base = uint32_t((uint8_t(data[0]) << 8) | uint8_t(data[1])) << 4; break;
-        case 0x04: base = uint32_t((uint8_t(data[0]) << 8) | uint8_t(data[1])) << 16; break;
+        case 0x01: return false;
+        case 0x02:
+        case 0x04:
+            if (len < 2) throw FormatError(QStringLiteral("record too short"), ln);
+            base = uint32_t((uint8_t(data[0]) << 8) | uint8_t(data[1])) << (type == 2 ? 4 : 16);
+            break;
         case 0x03: case 0x05: break;
         default: throw FormatError(QStringLiteral("unknown record type %1").arg(type), ln);
         }
-    }
+        return true;
+    });
     return normalize(chunks);
 }
 
 Image parseSRecord(const QByteArray &text) {
     Image chunks;
-    const auto lines = text.split('\n');
-    for (int n = 0; n < lines.size(); ++n) {
-        QByteArray line = lines[n].trimmed();
-        const int ln = n + 1;
-        if (line.isEmpty()) continue;
+    eachLine(text, [&](const QByteArray &line, int ln) {
+        if (line.isEmpty()) return true;
         if (line[0] != 'S' && line[0] != 's') throw FormatError(QStringLiteral("record must start with 'S'"), ln);
         char t = line.size() > 1 ? line[1] : '?';
         int count = hexByte(line, 2, ln);
@@ -79,14 +102,16 @@ Image parseSRecord(const QByteArray &text) {
         for (int i = 2; i < 4 + count * 2; i += 2) sum = (sum + hexByte(line, i, ln)) & 0xff;
         if (sum != 0xff) throw FormatError(QStringLiteral("checksum mismatch"), ln);
         int alen = t == '1' ? 2 : t == '2' ? 3 : t == '3' ? 4 : 0;
-        if (!alen) continue; // S0 header, S5/S6 counts, S7..S9 start address
+        if (!alen) return true; // S0 header, S5/S6 counts, S7..S9 start address
         uint32_t addr = 0;
         for (int i = 0; i < alen; ++i) addr = (addr << 8) | uint32_t(hexByte(line, 4 + i * 2, ln));
         int dlen = count - alen - 1;
+        if (dlen < 0) throw FormatError(QStringLiteral("record too short"), ln);
         QByteArray data(dlen, 0);
         for (int i = 0; i < dlen; ++i) data[i] = char(hexByte(line, 4 + alen * 2 + i * 2, ln));
         chunks.push_back({addr, data});
-    }
+        return true;
+    });
     return normalize(chunks);
 }
 
@@ -95,6 +120,7 @@ ImageFormat detect(const QString &fileName, const QByteArray &content) {
     if (ext == "hex" || ext == "ihx" || ext == "ihex") return ImageFormat::IntelHex;
     if (ext == "s19" || ext == "s28" || ext == "s37" || ext == "srec" || ext == "mot" || ext == "s8")
         return ImageFormat::SRecord;
+    if (ElfFile::looksLikeElf(content)) return ImageFormat::Elf;
     if (ext == "bin" || ext == "raw") return ImageFormat::Binary;
     QByteArray head = content.left(16).trimmed();
     if (head.startsWith(':')) return ImageFormat::IntelHex;
@@ -108,6 +134,7 @@ Image parse(const QString &fileName, const QByteArray &content, uint32_t binBase
     switch (f) {
     case ImageFormat::IntelHex: return parseIntelHex(content);
     case ImageFormat::SRecord: return parseSRecord(content);
+    case ImageFormat::Elf: return ElfFile::parse(content).toImage();
     case ImageFormat::Binary: break;
     }
     Image img;
@@ -204,6 +231,7 @@ QString formatName(ImageFormat f) {
     switch (f) {
     case ImageFormat::IntelHex: return QStringLiteral("Intel HEX");
     case ImageFormat::SRecord: return QStringLiteral("Motorola S-record");
+    case ImageFormat::Elf: return QStringLiteral("ELF");
     case ImageFormat::Binary: return QStringLiteral("Binary");
     }
     return {};

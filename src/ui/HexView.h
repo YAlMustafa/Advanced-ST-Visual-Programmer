@@ -36,6 +36,12 @@ public:
     /// Apply a byte replacement through the undo stack.
     void writeBytes(int offset, const QByteArray &bytes, const QString &label);
     void refresh();                 // after external buffer change
+    void refreshRange(int offset, int len); // after a small change
+    /// What the area is compared with, for the tool tip (default: the device).
+    void setOtherName(const QString &n) { m_otherName = n; }
+    void setReadOnly(bool on) { m_readOnly = on; }
+    int firstVisibleOffset() const;
+    int visibleBytes() const { return visibleRows() * kBytesPerRow; }
 
 signals:
     void cursorMoved(uint32_t address, int value);
@@ -64,7 +70,7 @@ private:
     void moveCursor(int offset, bool extend);
     void ensureVisible(int offset);
     void emitCursor();
-    void rebuildMinimap();
+    void rebuildMinimap(int offset = 0, int len = -1); // only the part that changed
     QRect minimapRect() const;
     QString tooltipFor(int offset) const;
 
@@ -77,6 +83,8 @@ private:
     int m_nibble = 0;               // 0 = high nibble, 1 = low
     bool m_asciiPane = false;
     bool m_dragging = false;
+    bool m_readOnly = false;
+    QString m_otherName;
     bool m_minimapDrag = false;
     QVector<uint8_t> m_map;         // minimap state per bucket
     static constexpr int kBytesPerRow = 16;

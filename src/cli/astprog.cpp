@@ -6,6 +6,8 @@
 //   astprog program -d STM8L151G6 --flash f.hex --eeprom e.hex [--options o.hex]
 //                   [--erase] [--blank] [--no-verify] [--stop-on-diff] [--no-run]
 //   astprog verify  -d STM8L151G6 --flash f.hex --eeprom e.hex
+//
+// STM32 devices: astprog stm32 --help
 // Common: --probe <index|sim>  --hs (high-speed SWIM)  -v (debug log)
 #include "core/HexFile.h"
 #include "core/MemoryArea.h"
@@ -21,47 +23,13 @@
 #include <QTime>
 #include <cstdio>
 
+#include "Console.h"
+
 using namespace ast;
 
+int stm32Main(QCoreApplication &app); // astprog32.cpp
+
 namespace {
-class ConsoleContext : public OpContext {
-public:
-    explicit ConsoleContext(bool verbose) : m_verbose(verbose) {}
-    void log(LogLevel level, const QString &msg) override {
-        if (level == LogLevel::Debug && !m_verbose) return;
-        static const char *tag[] = {"DBG ", "INFO", " OK ", "WARN", "ERR "};
-        endProgress();
-        std::printf("[%s] %s\n", tag[int(level)], msg.toLocal8Bit().constData());
-        std::fflush(stdout);
-    }
-    void progress(qint64 done, qint64 total, const QString &stage) override {
-        if (total <= 0) return;
-        int pct = int(100 * done / total);
-        if (pct == m_lastPct && stage == m_stage) return;
-        m_lastPct = pct;
-        m_stage = stage;
-        std::printf("\r       %-28s %3d%%", stage.toLocal8Bit().constData(), pct);
-        std::fflush(stdout);
-        m_open = true;
-        if (done >= total) endProgress();
-    }
-    bool cancelled() const override { return false; }
-
-private:
-    void endProgress() {
-        if (m_open) { std::printf("\n"); m_open = false; }
-    }
-    bool m_verbose;
-    bool m_open = false;
-    int m_lastPct = -1;
-    QString m_stage;
-};
-
-int fail(const QString &m) {
-    std::fprintf(stderr, "[ERR ] %s\n", m.toLocal8Bit().constData());
-    return 1;
-}
-
 bool loadInto(MemoryArea &a, const QString &path, QString *err) {
     QFile f(path);
     if (!f.open(QIODevice::ReadOnly)) { *err = QStringLiteral("%1: %2").arg(path, f.errorString()); return false; }
@@ -86,8 +54,9 @@ int main(int argc, char *argv[]) {
     QCoreApplication app(argc, argv);
     QCoreApplication::setApplicationName("astprog");
     QCoreApplication::setApplicationVersion("1.0.0");
+    if (argc > 1 && qstrcmp(argv[1], "stm32") == 0) return stm32Main(app);
     QCommandLineParser cli;
-    cli.setApplicationDescription("AST Programmer command line — native ST-LINK SWIM programmer for STM8");
+    cli.setApplicationDescription("AST Programmer command line — native ST-LINK SWIM programmer for STM8.\nFor STM32 devices: astprog stm32 --help");
     cli.addHelpOption();
     cli.addPositionalArgument("command", "probes | info | read | program | verify | unprotect | detect | watch");
     QCommandLineOption dev({"d", "device"}, "Device name, e.g. STM8L151G6.", "name");

@@ -1,4 +1,6 @@
 #include "ui/MainWindow.h"
+#include "ui32/ShellWindow.h"
+#include "ui32/Stm32Window.h"
 #include "ui/Theme.h"
 #include "ui/Icons.h"
 #include "hw/Simulator.h"
@@ -18,12 +20,12 @@ int main(int argc, char *argv[]) {
     QApplication::setWindowIcon(ast::Icons::appIcon());
 
     QCommandLineParser cli;
-    cli.setApplicationDescription("Modern STM8 programmer with native ST-LINK (SWIM) support");
+    cli.setApplicationDescription("STM8 and STM32 programmer with native ST-LINK support");
     cli.addHelpOption();
     cli.addVersionOption();
     QCommandLineOption shot("screenshot", "Save a screenshot of the main window to <file> and exit.", "file");
     QCommandLineOption demo("demo", "Load demo data and run a simulated program & verify.");
-    QCommandLineOption tab("tab", "Initial tab (0 flash, 1 eeprom, 2 options).", "index", "0");
+    QCommandLineOption tab("tab", "Initial tab (STM8: 0 flash, 1 eeprom, 2 options; STM32: 0 program … 5 production).", "index", "0");
     QCommandLineOption light("light", "Start with the light theme.");
     QCommandLineOption size("size", "Window size WxH (screenshot mode).", "size", "1500x920");
     QCommandLineOption palette("palette", "Open the command palette (screenshot mode).");
@@ -34,7 +36,10 @@ int main(int argc, char *argv[]) {
     QCommandLineOption simAuto("sim-auto-test", "Test auto mode on the simulator: attach and remove <n> virtual chips "
                                                 "(plus one contact bounce), then exit.", "n");
     QCommandLineOption autoMode("auto", "Start in auto mode: program every chip as soon as it is connected.");
-    cli.addOptions({shot, demo, tab, light, size, palette, prod, fault, stopDiff, device, simAuto, autoMode});
+    QCommandLineOption fam32("stm32", "Open the STM32 workspace.");
+    QCommandLineOption fam8("stm8", "Open the STM8 workspace.");
+    QCommandLineOption conn("connection", "STM32 connection: stlink, jlink, dfu, sim, a COM port or part of a serial number.", "name");
+    cli.addOptions({fam32, fam8, conn, shot, demo, tab, light, size, palette, prod, fault, stopDiff, device, simAuto, autoMode});
     cli.addPositionalArgument("file", "Firmware or project file to open.");
     cli.process(app);
 
@@ -48,21 +53,27 @@ int main(int argc, char *argv[]) {
         ast::SimulatedLink::setStuckAddresses(addrs);
     }
 
-    ast::MainWindow w;
+    ast::ShellWindow shell;
+    ast::MainWindow &w = *shell.stm8();
+    ast::Stm32Window &w32 = *shell.stm32();
+    if (cli.isSet(fam32) || cli.isSet(conn)) shell.setFamily(ast::ShellWindow::Stm32);
+    if (cli.isSet(fam8) || cli.isSet(device) || cli.isSet(autoMode) || cli.isSet(simAuto)) shell.setFamily(ast::ShellWindow::Stm8);
+    const bool stm32 = shell.family() == ast::ShellWindow::Stm32;
+    if (cli.isSet(conn)) QTimer::singleShot(1500, &shell, [&] { w32.selectConnection(cli.value(conn)); });
     if (cli.isSet(stopDiff)) w.setStopOnVerifyFail(true);
     if (cli.isSet(device)) w.selectDevice(cli.value(device));
     if (cli.isSet(shot)) {
-        w.setPersistSettings(false);
+        shell.setPersistSettings(false);
         const QStringList wh = cli.value(size).split('x');
-        if (wh.size() == 2) w.resize(wh[0].toInt(), wh[1].toInt());
-        w.move(40, 40);
+        if (wh.size() == 2) shell.resize(wh[0].toInt(), wh[1].toInt());
+        shell.move(40, 40);
     }
-    w.show();
-    for (const QString &f : cli.positionalArguments()) w.openPath(f);
+    shell.show();
+    for (const QString &f : cli.positionalArguments()) stm32 ? w32.openPath(f) : w.openPath(f);
     if (cli.isSet(autoMode) && !cli.isSet(simAuto)) QTimer::singleShot(300, &w, [&w] { w.startAutoMode(); });
     if (cli.isSet(simAuto)) {
         // Scripted chip changes for the simulator: absent → bounce → (present, absent) × n → quit.
-        w.setPersistSettings(false);
+        shell.setPersistSettings(false);
         w.selectProbe("sim");
         ast::SimulatedLink::setTargetPresent(false);
         const int n = std::max(1, cli.value(simAuto).toInt());
@@ -90,23 +101,25 @@ int main(int argc, char *argv[]) {
     }
 
     auto finish = [&] {
-        w.showTab(cli.value(tab).toInt());
+        if (stm32) w32.showTab(cli.value(tab).toInt());
+        else w.showTab(cli.value(tab).toInt());
         if (!cli.isSet(shot)) return;
-        QTimer::singleShot(600, &w, [&] {
+        QTimer::singleShot(stm32 ? 1500 : 600, &w, [&] {
             if (cli.isSet(palette)) {
-                for (QAction *a : w.actions())
+                for (QAction *a : stm32 ? w32.actions() : w.actions())
                     if (a->shortcut() == QKeySequence(Qt::CTRL | Qt::Key_K)) a->trigger();
             }
             QTimer::singleShot(400, &w, [&] {
-                QPixmap pm = w.screen()->grabWindow(0, w.frameGeometry().x(), w.frameGeometry().y(),
-                                                     w.frameGeometry().width(), w.frameGeometry().height());
-                if (pm.isNull() || !cli.isSet(palette)) pm = w.grab();
+                QPixmap pm = shell.screen()->grabWindow(0, shell.frameGeometry().x(), shell.frameGeometry().y(),
+                                                         shell.frameGeometry().width(), shell.frameGeometry().height());
+                if (pm.isNull() || !cli.isSet(palette)) pm = shell.grab();
                 pm.save(cli.value(shot));
                 app.quit();
             });
         });
     };
-    if (cli.isSet(demo)) QTimer::singleShot(200, &w, [&] { w.runDemo(finish); });
+    if (cli.isSet(demo) && stm32) QTimer::singleShot(1200, &w, [&] { w32.runDemo(finish); });
+    else if (cli.isSet(demo)) QTimer::singleShot(200, &w, [&] { w.runDemo(finish); });
     else QTimer::singleShot(200, &w, finish);
     return app.exec();
 }

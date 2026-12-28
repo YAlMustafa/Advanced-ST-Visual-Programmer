@@ -23,6 +23,7 @@ struct MemoryArea {
     QString fileFormat;
 
     static constexpr char kErased = 0x00; // STM8 flash/EEPROM erased state
+    char erased = kErased;                // value shown for bytes that are not defined (0xFF on most STM32)
 
     void reset(AreaKind k, const MemRange &r);
     int size() const { return int(range.size); }

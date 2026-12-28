@@ -38,6 +38,10 @@ public:
     void selectDevice(const QString &name) { m_session.setDevice(name); }
     void selectProbe(const QString &id);
     void startAutoMode() { setAutoMode(true); }
+    void toggleTheme();
+
+signals:
+    void themeChanged();
 
 protected:
     void closeEvent(QCloseEvent *e) override;
@@ -87,7 +91,6 @@ private:
     void blankCheckAreas(QVector<AreaKind> kinds);
     void removeProtection();
     void testConnection();
-    void toggleTheme();
     /// Show the first area with verify differences and select the first differing range.
     void revealDifferences();
 

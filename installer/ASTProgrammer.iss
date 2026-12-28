@@ -56,7 +56,9 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Name: "startmenu"; Description: "Create a Start Menu shortcut"; GroupDescription: "{cm:AdditionalIcons}"
 
 [Files]
-; The whole portable folder produced by build.ps1 -Deploy (GUI, astprog CLI, Qt runtime and plugins)
+; The whole portable folder produced by build.ps1 -Deploy (GUI, astprog CLI, Qt runtime and plugins,
+; licenses: licence texts of Qt and the GCC runtime, which must stay with their DLLs,
+; and stm32pack: STM32 device files by STMicroelectronics with their licence, which must stay with them)
 Source: "{#DistDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 ; NOTE: Don't use "Flags: ignoreversion" on any shared system files.
 

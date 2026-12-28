@@ -23,13 +23,13 @@ public:
     void redo() override {
         m_area->data.replace(m_offset, m_newData.size(), m_newData);
         m_area->defined.replace(m_offset, m_newData.size(), QByteArray(m_newData.size(), 1));
-        m_view->refresh();
+        m_view->refreshRange(m_offset, int(m_newData.size()));
         emit m_view->edited();
     }
     void undo() override {
         m_area->data.replace(m_offset, m_oldData.size(), m_oldData);
         m_area->defined.replace(m_offset, m_oldDef.size(), m_oldDef);
-        m_view->refresh();
+        m_view->refreshRange(m_offset, int(m_oldData.size()));
         emit m_view->edited();
     }
     int id() const override { return 0x4845; }
@@ -67,15 +67,15 @@ public:
         m_oldDef = area->defined.mid(offset, len);
     }
     void redo() override {
-        m_area->data.replace(m_offset, m_oldData.size(), QByteArray(m_oldData.size(), MemoryArea::kErased));
+        m_area->data.replace(m_offset, m_oldData.size(), QByteArray(m_oldData.size(), m_area->erased));
         m_area->defined.replace(m_offset, m_oldDef.size(), QByteArray(m_oldDef.size(), 0));
-        m_view->refresh();
+        m_view->refreshRange(m_offset, int(m_oldData.size()));
         emit m_view->edited();
     }
     void undo() override {
         m_area->data.replace(m_offset, m_oldData.size(), m_oldData);
         m_area->defined.replace(m_offset, m_oldDef.size(), m_oldDef);
-        m_view->refresh();
+        m_view->refreshRange(m_offset, int(m_oldData.size()));
         emit m_view->edited();
     }
 
@@ -153,19 +153,29 @@ QRect HexView::minimapRect() const {
     return QRect(viewport()->width() - kMinimapW - 4, m_headerH, kMinimapW, viewport()->height() - m_headerH - 4);
 }
 
-void HexView::rebuildMinimap() {
-    m_map.clear();
-    if (!m_area) return;
+int HexView::firstVisibleOffset() const { return verticalScrollBar()->value() * kBytesPerRow; }
+
+void HexView::refreshRange(int offset, int len) {
+    rebuildMinimap(offset, len);
+    viewport()->update();
+}
+
+void HexView::rebuildMinimap(int offset, int len) {
     const int buckets = 256;
+    if (len < 0 || m_map.size() != buckets) { m_map.clear(); len = -1; }
+    if (!m_area) return;
     m_map.resize(buckets);
     const int n = m_area->size();
-    for (int b = 0; b < buckets; ++b) {
+    if (!n) return;
+    const int b0 = len < 0 ? 0 : std::max(0, int(qint64(offset) * buckets / n) - 1);
+    const int b1 = len < 0 ? buckets : std::min(buckets, int(qint64(offset + len) * buckets / n) + 2);
+    for (int b = b0; b < b1; ++b) {
         int s = int(qint64(n) * b / buckets), e = int(qint64(n) * (b + 1) / buckets);
         uint8_t st = 0;
         for (int i = s; i < e; ++i) {
             if (m_area->differsFromDevice(i)) { st = 3; break; }
             if (m_area->isModified(i)) st = std::max<uint8_t>(st, 2);
-            else if (m_area->isDefined(i) && m_area->data[i] != MemoryArea::kErased) st = std::max<uint8_t>(st, 1);
+            else if (m_area->isDefined(i) && m_area->data[i] != m_area->erased) st = std::max<uint8_t>(st, 1);
         }
         m_map[b] = st;
     }
@@ -195,7 +205,7 @@ void HexView::paintEvent(QPaintEvent *) {
         const uint32_t rowAddr = m_area->range.start + uint32_t(r * kBytesPerRow);
         const bool cursorRow = m_cursor / kBytesPerRow == r;
         p.setPen(cursorRow ? c.accent : c.textMuted);
-        p.drawText(xo + m_xAddr, y + m_ascent, QStringLiteral("%1").arg(rowAddr, 6, 16, QChar('0')).toUpper());
+        p.drawText(xo + m_xAddr, y + m_ascent, QStringLiteral("%1").arg(rowAddr, m_area->range.end() > 0xFFFFFF ? 8 : 6, 16, QChar('0')).toUpper());
 
         for (int col = 0; col < kBytesPerRow; ++col) {
             const int i = r * kBytesPerRow + col;
@@ -217,7 +227,7 @@ void HexView::paintEvent(QPaintEvent *) {
             const uint8_t v = uint8_t(data[i]);
             QColor fg = !m_area->isDefined(i) ? c.hexUndefined
                         : m_area->isModified(i) ? c.hexModified
-                        : (v == 0 ? c.textMuted : c.text);
+                        : (v == uint8_t(m_area->erased) ? c.textMuted : c.text);
             if (mismatch) fg = c.danger;
             p.setPen(fg);
             const char txt[3] = {hexd[v >> 4], hexd[v & 15], 0};
@@ -373,11 +383,11 @@ QString HexView::tooltipFor(int i) const {
                                             : tr("loaded");
     QString s = QStringLiteral("<b style='font-family:Consolas'>0x%1</b><br>"
                                "<span style='font-family:Consolas'>hex 0x%2 · dec %3 · bin %4</span><br>%5")
-                    .arg(m_area->range.start + uint32_t(i), 6, 16, QChar('0'))
+                    .arg(m_area->range.start + uint32_t(i), m_area->range.end() > 0xFFFFFF ? 8 : 6, 16, QChar('0'))
                     .arg(v, 2, 16, QChar('0')).arg(v).arg(v, 8, 2, QChar('0')).arg(state);
     if (m_area->differsFromDevice(i))
-        s += QStringLiteral("<br><span style='color:%1'>device holds 0x%2</span>").arg(c.danger.name())
-                 .arg(uint8_t(m_area->device[i]), 2, 16, QChar('0'));
+        s += QStringLiteral("<br><span style='color:%1'>%3 holds 0x%2</span>").arg(c.danger.name())
+                 .arg(uint8_t(m_area->device[i]), 2, 16, QChar('0')).arg(m_otherName.isEmpty() ? tr("device") : m_otherName.toHtmlEscaped());
     return s;
 }
 
@@ -434,7 +444,7 @@ bool HexView::find(const QByteArray &pattern, bool backwards) {
 }
 
 void HexView::writeBytes(int offset, const QByteArray &bytes, const QString &label) {
-    if (!m_area || bytes.isEmpty()) return;
+    if (!m_area || bytes.isEmpty() || m_readOnly) return;
     QByteArray b = bytes.left(m_area->size() - offset);
     m_undo.push(new ByteEditCommand(this, offset, b, label));
 }
@@ -444,7 +454,7 @@ void HexView::fillSelection(uint8_t value) {
 }
 
 void HexView::clearSelection() {
-    if (!m_area) return;
+    if (!m_area || m_readOnly) return;
     m_undo.push(new ClearCommand(this, m_area, selStart(), selLength()));
 }
 
