@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<!-- Made from STM32.md by tools/make_guide_html.py. Change the .md file and run the script again. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>STM32: step by step - AST Programmer guide</title>
+<link rel="icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAWT0lEQVR4nM1bCZAdxXn+umfmnXsfEqsLCVgJSSBkCbBNYjAgASnHpEglTmznwGCQZEA+cMU5KrVsqJSPMpfBRmDKBzagmMMXIUIIzJlYYCMMztqIU9eupL1337xjju7U3z0zb961u8KU45HevnnTPT39/f33/3//3z0M7/iQDH3XsT4AAwMDDP8Px6pVq2Q/nfRfJwEmfw+PlAx9fRx/qIfqmzymwWBzrtfXx9DfL8Lff/q5Ozpdw++UHmsVcNJMGL/7CJhzr2oIxmBZJdOwJjyI0fcm9o/2R/0jISho8ncXQF8fD4H/8TW3dKcNdmphanJtYWJsZd6eXuQW8u3C81O6ciif6kNC1u2KbPCzfr8FtR8rMgyzmMhkxlPZtsFsW/tr2Zbul8wkXnrkq1cfru77OxNAn27grMu+3JxJJ86dHBm6YHzo0Bn5iZETnGKhXQphELJyn2TsS1+nB8ioTqz3FRKR4f8Z61A7QYvBh6lfjDFhJTOT2Y6utzsXLvtl64Ljdzp+Ydezt//TOKRkYI3tA5sN/Lmbb1rhFCc/duStvX8yeWRote+5GcaozWhgZT3wcRCNBBSDVjv6c6+jZCClgBACnJul1vkLXl24ct2OTFvn9sdv/fSemYTAZgJ//lVfef/40SObh/b+74Ul257PuapOKsWo0Qpg1cAr1H6mUZ25Tl3gVQIK/sqgMhe+j0Q6M7Zw9em7uhb33vXE1z/zWKPpwBqB37D5hveNHj249eDASxcL388yFgDX4CvVtQ74in6/KyN/TAISUgjOGHcWn3LGznnL13ztia9dU1cIvC74rTf3TowObjk48NKfxcBrFzMr+KB/nINxpj6c063hvA3qUxnTdQLNqmiLrod11P01GGfSDsnJLkgpEvtf2X3h8FsDmy78zK3rFPgqN84qzyU2XvvVTH7U/oc3X/yfLU6h0F0GH5/PjUeecJKNKOXzymiRrZBCIplNx+pTeQE0b1W5BJIZKg/aYtDlQigzJyGQzGYBIeY8NcIeSiGYYSWml591wbfTPUuvf+rGTSOBm1RVyp5X+XkmhHvzuUfe3PshJ5/vZpwdE3j6zziHk8/j1A3n4Jy/+ytwbuD5Hz6M3Q/+FIlMChIMjl3AGir/+78GNww8/9DD+PkDP0aChACphLdmwwfxwUs/qsrp3p8/8CMk0mkllBlGvvKKlIw0wSsVmw8N/PLC5W1dvwRwd1wDzKCmAn/BZ2/oGB8cvGjy6OApjCsJsWMZeX0qYJgmPvy5q7DstJPgCaBn+Un49RNPo2jbYNzQ5ddejWVre1X5guUn4ZXHn0TRzoMbHIZh4eLPb43Ke5Yvxyu7foZSLg9m8hjdmBF8eMa5weX08GDv2ME3LtzwhTue3PVltj+c7lyP/nUKKBOJNeOHD54pPC8ZDOmcDF6lYZcwLFOpvz3lIj9RgO+6MBKWmgq63Kgo91wPZiKhR1fUv5/KhYzbrzmBjzoshOAj+19fD7t0elwDuPpLxkFKZk+PrbPHR0/UTl5NvmMAHxg5pmSmbYFhqI9qSvkQzVBVzapyoY1HcL9sUF6fZ8wCnr5oKsCeGF4yPXZ4/UXX3JIMvAGLgocLrrur3Z6YWOkWC22a5IR+fo7gyVLTx/MAz4XBAYMx/SExC30dvq/q1JT7XvkjvAb3+1pIoVeYG3g9xRmTXqmUnh45fDJv6TxOlfX1MVOpfz+k5RudxdzUYikFOZ9A3nNUe84hC3kth5ZWwDBR9IG868P3fBQ8CZZtAnN9ZQPo5gKVO0G5K8EyzWCOD2ZSOVDwyuV5Kk+3gKVdyJIN6btgyWzc2jcEX1FDClaYGlsofHsegH1/OTDATIrnKaZ27VK7Wyy0Q0jICgM4C3gSk20jsWYd0hsvhrlwiQL54GEOdvSAmtP0SW29Hik6D5p7YB/ADrytzonCJj91PZKk+spOAD94TYC98aY2wORGr/g3JDwf/vAgis89DOfl54BEaq7gIy/lFAqtru12hlfNMJkhPJEWnpeqQD7ryDNIO4fMRZeg6W82gREfLznwpIGSX4RwfeIkqoM806wZAM080gCPyvzIdFB5FFkoDdBTIeRPPNWkOIHZ2o2mFetR3Hkf7Ee+A5ZMxQTQAHys08J3klLIdJhQMaOB5Err4y3MDj6fR2LNegUehRzynqHmbAdGcVR2gBOBgau8liRAofUjQGQYQzrCCKsbgdflgdEMn+2TwAA4jipPbfw4vMP7UHrhMbBMEyGbBXxgQcm0qxkewEDFobpaKc1aIVaUkdrTyBc8Eyfxw9jO+7DT+Cy+Y3wR3XICJWkGzwvBqB7o0DYI75WF10FdJADyGmr6qCkQeyLZbapSyiP5RxeDJYlBhmFK7aBVYqtNWfDKn3Wxa0obWd6gBdcDa25Rc144DikEbuDbcCb7Bdrh4Tz2JPrN76IkrYqR1yodC6IDQejOVdUJOhwxvyicYJCuA6OjB6ytG9ItBV0LchBh7BH3UpELnU0AMi4BPQLkQ4neCt8LBKEIPphlqd+eMNCNCazAAbjogAsOB204jb2JrCxAkBfCuwM+5Ag6NuW6D2EIQdNSCJRyuVqNCNuaPQsny/Ml4PYlO49Tzz8bH752s8otUAcMBhQE8NBhMnglHJYdeF6uwDnsSQBtABvD0975mJYptMGGHxjDsmwbgA+PUO3jIx8zkuH5FV+/GZ1ZBleorAjMJMdjt38bz977AySzmcir1Bn8RgIo909JVfNIFbgsO20F7GlX83mm/Tw7ehDSpTEX+Ly3Cf/KU1jJ38Ru73z8u/MxNKEEBh6oWpCrVPS6fO4Hzwt0S6s4DasaizBUpphQ1/HD6QRg3gnHY35HCq6n/ClSTSY2bLocux/8sep3XXc4qwBk5Q2KfBmGCkx8j6aBnlO+RwxaQkiOJHMxLFqwyf+cUvucSCOLElzfwyQRmTCmCIxafCSbTC5NBma7Ao4na6dKMIpmEDs3WVwpDV0kouS7HnwSgBTwXFNpbZCyq8sFYDQUgNTzMrw7SDvSNQpZe3qXKtB0VWkAdTYIcOjLkh4S0lVzvo3ZsF1gZVsKl/a2IWFoO1Ce/3q090072DYwwSYLLj7Q04S/OKlVGVRyk+Xx0Dd1pkz8cO8Etg+MIWtylR4oTE3BhgXX10J2izae+f52OIVieQrUH/xaAYRCj2dJKL9GyYzdD/0Ev37iKRiWpdshg5htQnrr9ZrkEIcP7APd7wkOIpQ3ve84rG4PGFulE4r8ojc5se/G37rH3blhcbIjGQ1P3XT2ecc3s92Hcmz/pIMkZ9j2yashR/YDZpJCJtXf6eFRWOmUYpgRsAZSMOs9pDIG0N+JdArFnF3WEOLjrq/obZQqjVls1xfoSppY0mSpOUuXTcpvxY6S6wvT5GxDc/Gt+53xkY6ksV7o1K4Krer1bLgE2CUfRqCZ+YkJ+GPjYFYiGkEroxMns4Gf2QvUZG+ZsgNKAKprhjKG1am+uBujL1/oqI6uPPuLV57OjU+OJRzH6z1t1SkLFxy3gtSd1NfP25NUh6av5/nu4z/f85RfyOcY45xu98GZ6ebzX3k7u27E61ieQlFlzFSfzCBsJnWvSPM2sv2zGkHUCMTJF1SiwjBjoCN/rZGTkKJrgc+O9FwIce0N9zz1/NL3nwueSN/cUWz99KKgTH3C1ChnwisW/vxf7nrGPvNDF1umaQhtBJkUvtfe1dSdafY1ewxbj81dmgJuqaTSZxVEKOzTrAKQlQutZFGLOZ2j+/Dnt0AKPZqKB/g6qiv4PngIPu7n4weHXLKop/VI74nvLTZ1Wrwlo0QXQ1GuyiB7Tz6xc+zklestsjmkRgED9Ip5+BQPqMwJcMW2r6GricFVoYCElTCw8/Zv4dl7tqtEqgxjhMrguZEAZMW59jSsigdoNkhqTfE6hbSSnq5cVBl8xdQIDtf1fNdxcu7kRKsoxXyRSnhUVnYKju/kbFeazJB+OKUUeaLkBqWIAh6wFD2daTjknUIesPmT2P3AD3W0WWcsZhBA/SCqkgdoIkQXyQdXMLOwk9VTJH5IxSLoU0dENZU5pA5CdLsheSqzROqD57nw3TIPIBOq1hXUE+iGRsES6hvBuKqw4Nfuh36KnuVL9YOCVFXepfW4MAGo80hknZUyMGq8duEpJDXxfnDGmRUujoRSj3mUSKjByESxAAIewC24RLYQ8IDv3atsFk0BEWhBBF7OagNQERARQFq02P3Aj/Hrx5+CkaCMbcADMs1IfUrzAPpNqa8C0WPKvPgCpLpVml133EslxxmaKtQbi6rYLGCRUbnEtsu2QI4dAIyEXkIhHjAyAiudhojN/0YBgVnvgbWeRKpFi6Kdg5wOeYCncnhJSmNDgmgsEZ6LFjcrA0lCSpscKTNoTWguHz1HTw9GAjrpxCW9X7qkPXwaC5mfHmlZCz7gHPQ7PzkJf3QMzEpGoXoinakEX5GPaCQAM444xldjklA+l4aX1JVJlcAkqTu+RHfKxL0blqA7rRqKsPpCwPcFDIMhYRpch7MSBmeKI3i+J+bP61r60XldVI96TSlsZtAKiQJECyGxbFQkEP1FfYJpApRMFcHabXyoa4hQpRrwSnk0uJHW6uy8CjqClHlFgoOAZA0Wgg/bVR+Dc24YnBMxO3RwaNrkjNN9R3Mqdc6SFi316MMwuEF1Hc/3jh4ZtrlhMFkNPswWhdoRCDQcZcpZlGw78Eq1LLDMTKo1IH7EsRMPsO2AB1yl3SLRFgYUPeAHr9MwCrw15WPr0wdxSW8n0qODe9o8e8RlzGKCYiOGHY889sLLaO8+LtvS3FTIi/v2TvOF1r7DZ2emfiMoXFY5FkVvxHfv/o9ncvNXrO5MZblnTwvyHBUZJdVHfXLlnV9HVwujBFXEAx79xl149vv3BTwgCD0DNkrn5rEQIakSkhLnXPpxnLD25DIP4Az5kq9S1yT1jMGx/dVxuf31HJt87dWcM3JkDKaVUMPjCZFuXbS++9yVZ3uUPpNgjuvhC8+NtuQPvGH44+NH1aIgSdfzvGz3uo0d7+k9y8vbsgZ8aBWDSUY8YEF3GiU34AHNJjZuuRK773+oDD6UVx23bNZciQFXGqAWVZQux/IBPMYDyvtkWhImo4e2rn3PBxinXGCoolBszs1NKeOpkmxCoiubzLC1Z55NCZMKNfY8uPZU2ZJUg4+8g1TTktYWfRIA8QAn5AE0s4LlnTBQO6aNaVJ/aYIn8PyDP8GC5csiHkAqW3D1YmYo4pCx+tNTpMuS0fJauM4XphdoPgSj4ZEApyZoI0O5f9HiSZCFDW1A1ciHxlDxALMIh/oFAbdo4em771FL7KmmbBASx73AHMJhGatE7iSZyar1+Vd2PQmTVnmpwHeBdAuSV1wPnm5Sef+yz1Y8LJZSCVqNM8SQ5ChjSRoVuLqqAKcafDjyIZbbL9sMEA8wdfZZ84BhxV0U+HhubzYiJKBTXKT2lR5BxPIBlH0kAfhgaQ+W52leGxmnKvYWAK4Lvprh1c0Q1wEfaYuP/Ngo/NFRMFObG9LYRCZTCT7s2Kw2QNZVh0AGEpw8FmV31Z0WZDEHMTwI3tqtV2zUYvPvATyBMxMQY0NAfhRmSkWWMfZaD3x9IsTrI44TodB56PxfSGTUP89VC5XgZpDmFrXB0KzgY4+pSY/HRzu8X1t7WFmUXt4BWchpsyKDBG0Ym1SAr6T3dQUgae+tmoC1LLB2T44Gy1JZtUpb2HUfeFMHQHQ0tgMiMuyVc77S4FGH62X/guvq1iigoF1nSbBsJ5w9D8Pd859gyfK6oO5yHfDq1mggaVMlq5kCpmWVDNMM1pgwA/jwNECUSCH/yHfgD+1Ta3W0XBVOhVlHvgpwTaYpPhBKQzx4k4NwXt4Bh8CT5sX9fCPwgRegv5xbJcNIliLcq1at0rcm+DjtrgyWbNns4GPCTSRRemEnnJefAW+fB2ZYuPz2mzFv2fEQtMFhagp3fvIq5CendO5OSpXJIRLjuz4K01O447ItsCcn1a4yavnKO29D9wnLIFxPubptl2+GTcbOHoUo5oINElEvZwFf1sREJj3Jk9lRujZAGyT61csG/bAMfzTV1DrIg80RlQJtDD4cYQqNaVr4I4PqWleGoacjDc91YTMLcvggvPExcLUDRKo0Vk9XWm2AyhkW5OgB+GNjancJQepq4YrhEdHJGUUV8pK1J4PH0s1ltY9rSR3w5VPBKCmdbu0aspLWEbp0v94foLGmB9rHs20de61kesop5lsDjWGzgg+PoEPkjuigLBmlqWjFRi1bWQmVumaGNpiq3BWKWKlyk8qTKqpTCxxeWC50OcX7QdvHDl4dzEgkSy1dC/a2oai30/f3Bz6tr4/ff/9H/Ez7vBczHV1vq1i6OoM4E/jIcOp1RB35R4v8cXIQC+Wqy2MWPlS/evdXqfSM4MM6jOyej6b2roMt3Qtf/G7/J4o6hY1AAGoaAEY6tadzwbJfcG7oZZ54gn8O4NUfsn++gJVIIJk1kcymYCWTit+HdJTCfjNenkpCELNUsbYOaVV5U6yc7o+RxJnmfLk48miUYpBdy1a9aGabd6tr1+m9kVzXYCqpv+OLlw+3LVqyo3X+ot8I3w/eCMDcRj58QYJxuMUiHtv2TRx4ZS+G9r6B/7rlG5geGVVrCgTSK5Xw2O2x8ptu0+U0PWihpFTCzm/cgf2/ehVDe1/HIzfdqsspRV6Tbp4FPGNC+C5rnrfwrflLV+989Muf2Kd3xupd4yzWkDL/G678UqtdzP/z3ucevVLvGVRZKz4b+PJlHSzRhgoaeYoKKEFJa3Xxo7Y8He80HNuGlUwF5XmVkpvTnK+y3uTzDcPKrzzvkrvnLVnar16nib1AwcuNMUm2YNed/zjZ3NJ17+LVp+9kDK5U27xq9sM2Bh9808psmJpOZEOqGt5E5dkgZILeCR5vh7bNReUSyabsOwIfEDaxZO1ZP+tY1Ps9BZ72CMfeHuEVwxLsp99529ZfdS5Z8c3Fp5zxKMAc2nJezvPNAj7sUGxzQrRQGet0tGKj+liVvVXlYSanEbevAh/vm35XgEnfl4tOfd/TC08+41s7b9z03/VemGCodwQVN15zywWH3/7tlQdffmGDWyq0qqSNWoNW7rEsxmPRjjjIamM2lzozuDo1slIymvOmlbKXrD3rSQK/67atP4rKj/WlqQ2fufX0qSODf3to4MWN08OHeoUQJq1MBY3F0jPV4IOT6CWvRuAC2hXZtnAUY9S5OpYvU7XAHQpKvNDiqco1tcxb9OaSNe/f1bbkhHt23Xj1s7FXzd7Za3Pnbb15PvPFRaP739g4sv/1dbmJ4cWeU2wK1bwWfOMRm2udyjlfti315jx5HiORzDe1dx/qWnbynnknrN7FkplHnrhpy6F3/tpceMTmzcZr71zmO7n19ujIe2jXdWFqbIFTyLcKz03qBU5UHfVjiSqGVXUhyAopb9Kojk7emDxRsjLZyWxrx1BT14LXmuf37Ekk2l7Y8dVL36ju++/46qyseBX1nL5vp1o8t8cvynmecNs930tDUF6ozhFbBH4336AlbiMNs2QY1rhppo9kStbQ/Td9JFxfCyj8u/1CdV8f/4N/efoY+8fe4aPUy9S01f4P4dCv0PdXU8Q5Hf8H0qRLdStrVT8AAAAASUVORK5CYII=">
+<style>
+:root { color-scheme: light dark;
+  --bg: light-dark(#fff, #0e1015); --side: light-dark(#f4f6f8, #13161c); --raised: light-dark(#f4f6f8, #191d25);
+  --line: light-dark(#dce0e6, #2b313c); --ink: light-dark(#1a1e26, #dde2ea); --muted: light-dark(#525b6a, #a0a8b7);
+  --accent: light-dark(#087585, #22c3d6); --on-accent: light-dark(#fff, #04161a);
+  --mark: #ffb53a; --on-mark: #14161c; --note: light-dark(#fff5e0, #2a2214); }
+* { box-sizing: border-box; min-width: 0; }
+html { scroll-padding-top: 84px; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 "Segoe UI", system-ui, sans-serif; }
+a { color: var(--accent); text-underline-offset: 3px; }
+:focus-visible { outline: 3px solid var(--mark); outline-offset: 2px; border-radius: 4px; }
+header { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 8px 24px; padding: 10px 24px; background: var(--side); border-bottom: 1px solid var(--line); }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 600; color: inherit; text-decoration: none; }
+.brand img { width: 28px; height: 28px; }
+.switch { display: flex; gap: 2px; padding: 3px; background: var(--bg); border: 1px solid var(--line); border-radius: 9px; }
+.switch a { padding: 7px 16px; border-radius: 6px; font-weight: 600; font-size: 15px; color: var(--muted); text-decoration: none; }
+.switch a:hover { color: var(--ink); }
+.switch [aria-current] { background: var(--accent); color: var(--on-accent); }
+.switch a[aria-current]:hover { color: var(--on-accent); }
+.page { display: grid; grid-template-columns: 270px minmax(0, 960px); gap: 56px; max-width: 1340px; margin: 0 auto; padding: 0 24px; }
+.toc { position: sticky; top: 62px; align-self: start; max-height: calc(100vh - 62px); overflow-y: auto; padding: 36px 0 24px; }
+.toc a { display: block; padding: 6px 12px; border-radius: 6px; font-size: 15px; line-height: 1.4; color: var(--muted); text-decoration: none; }
+.toc a:hover { color: var(--ink); background: var(--raised); }
+.toc a.here { color: var(--ink); background: var(--raised); font-weight: 600; }
+main { padding: 36px 0 72px; }
+h1 { margin: 0 0 16px; font-size: clamp(30px, 4vw, 40px); line-height: 1.15; font-weight: 650; letter-spacing: -.01em; }
+h2 { margin: 64px 0 14px; font-size: 25px; line-height: 1.25; font-weight: 650; }
+p, ul, ol { max-width: 72ch; margin: 0 0 16px; }
+ul { padding-left: 22px; }
+li { margin-bottom: 8px; }
+ol { padding: 0; list-style: none; counter-reset: n; }
+ol li { position: relative; padding-left: 40px; min-height: 28px; margin-bottom: 10px; counter-increment: n; }
+ol li::before { content: counter(n); position: absolute; left: 0; top: 0; width: 26px; height: 26px; border-radius: 50%;
+  background: var(--mark); color: var(--on-mark); font: 700 14px/26px "Segoe UI", system-ui, sans-serif; text-align: center; }
+figure { margin: 24px 0 28px; }
+figure a { display: block; cursor: zoom-in; }
+img { display: block; max-width: 100%; height: auto; }
+figure img { border-radius: 8px; border: 1px solid var(--line); }
+kbd, code { font: .875em/1.4 Consolas, "Cascadia Mono", monospace; border-radius: 4px; background: var(--raised); overflow-wrap: anywhere; }
+code { padding: 2px 5px; }
+kbd { padding: 2px 6px; border: 1px solid var(--line); border-bottom-width: 2px; white-space: nowrap; }
+.code { position: relative; margin: 0 0 16px; }
+pre { margin: 0; padding: 16px 18px; overflow-x: auto; background: var(--raised); border: 1px solid var(--line); border-radius: 8px; }
+pre code { padding: 0; background: none; font-size: 14px; line-height: 1.7; overflow-wrap: normal; }
+.code button { position: absolute; top: 8px; right: 8px; padding: 5px 12px; font: 600 13px "Segoe UI", system-ui, sans-serif; cursor: pointer;
+  color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; }
+.note { max-width: none; margin: 20px 0; padding: 14px 18px; background: var(--note); border-radius: 8px; }
+table { width: 100%; margin: 0 0 24px; border-collapse: collapse; }
+th, td { padding: 10px 16px 10px 0; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+th { font-size: 14px; font-weight: 600; color: var(--muted); }
+td:first-child { width: 34%; }
+.guides { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 28px; margin: 28px 0 0; }
+.guides a { display: block; color: inherit; text-decoration: none; }
+.guides img { border-radius: 8px; border: 1px solid var(--line); }
+.guides strong { display: block; margin: 14px 0 2px; font-size: 22px; color: var(--accent); }
+.guides a:hover strong { text-decoration: underline; }
+.guides span { color: var(--muted); }
+.next { display: flex; flex-wrap: wrap; gap: 12px 28px; margin-top: 64px; padding-top: 20px; border-top: 1px solid var(--line); font-weight: 600; }
+dialog { max-width: none; max-height: none; width: 100vw; height: 100vh; margin: 0; padding: 0; border: 0; background: #0b0c10f2; overflow: auto; }
+dialog a { display: grid; place-items: center; min-height: 100%; padding: 16px; cursor: zoom-out; }
+@media (max-width: 900px) {
+  .page { display: block; }
+  .toc { position: static; max-height: none; padding: 24px 0 0; }
+  .toc a { padding-left: 0; }
+  .toc a.here { background: none; font-weight: 400; color: var(--muted); }
+}
+@media (max-width: 600px) {
+  html { scroll-padding-top: 124px; }
+  header { padding: 10px 16px; }
+  .switch { flex: 1 0 100%; }
+  .switch a { flex: 1 0 auto; text-align: center; }
+  .page { padding: 0 16px; }
+  thead { display: none; }
+  tr { display: block; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  td, td:first-child { display: block; width: auto; padding: 2px 0; border: 0; }
+  td:first-child { font-weight: 600; }
+}
+@media print {
+  :root { color-scheme: light; }
+  header, .toc, .next, .code button { display: none; }
+  .page { display: block; max-width: none; padding: 0; }
+  main { padding: 0; }
+  body { font-size: 11pt; }
+  h2 { margin-top: 28px; break-after: avoid; }
+  figure, tr, li, .note { break-inside: avoid; }
+  figure img { max-height: 11cm; width: auto; }
+  ol li::before, .note { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+}
+</style>
+</head>
+<body>
+<header>
+<a class="brand" href="index.html"><img src="data:image/png;base64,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" alt="">AST Programmer guide</a>
+<nav class="switch" aria-label="Guides"><a href="index.html">Overview</a><a href="STM8.html">STM8</a><a href="STM32.html" aria-current=page>STM32</a></nav>
+</header>
+<div class="page">
+<nav class="toc" aria-label="On this page">
+<a href="#1-connect-the-board">1. Connect the board</a>
+<a href="#2-add-the-firmware">2. Add the firmware</a>
+<a href="#3-program">3. Program</a>
+<a href="#4-turn-on-read-out-protection">4. Turn on read-out protection</a>
+<a href="#5-program-one-board-after-another">5. Program one board after another</a>
+<a href="#6-look-at-the-memory">6. Look at the memory</a>
+<a href="#7-find-out-why-a-firmware-crashed">7. Find out why a firmware crashed</a>
+<a href="#8-see-the-output-of-printf">8. See the output of printf</a>
+<a href="#9-other-connections">9. Other connections</a>
+<a href="#10-if-the-device-does-not-answer">10. If the device does not answer</a>
+<a href="#11-command-line">11. Command line</a>
+<a href="#not-supported">Not supported</a>
+</nav>
+<main>
+<h1>STM32: step by step</h1>
+<p>This guide programs an <strong>STM32F4</strong> through an ST-LINK, protects it, and programs one board after another. Other STM32 devices and connections work the same way.</p>
+<h2 id="1-connect-the-board">1. Connect the board</h2>
+<p>Wire the ST-LINK to <strong>SWDIO</strong>, <strong>SWCLK</strong> and <strong>GND</strong>, and to <strong>NRST</strong> if you can. Power the board and plug the ST-LINK into USB.</p>
+<ol>
+<li>Choose <strong>STM32</strong> at the top right.</li>
+<li><strong>Connection</strong> shows your ST-LINK as soon as it is plugged in.</li>
+<li>The page in the middle waits for your firmware.</li>
+</ol>
+<figure><a href="images/stm32_01_start.png"><img src="images/stm32_01_start.png" alt="STM32 workspace: connection on the left, drop area for the firmware" width="1400" height="956"></a></figure>
+<p>You do not have to choose the device: the app finds out which one it is. You do not have to press <strong>Connect</strong> either, because programming connects by itself.</p>
+<p><strong>Settings</strong> can usually stay as they are:</p>
+<figure><a href="images/stm32_02_settings.png"><img src="images/stm32_02_settings.png" alt="Settings of the debug connection" width="1400" height="956"></a></figure>
+<table>
+<thead><tr><th>Setting</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><strong>Port</strong></td><td>SWD needs only two wires. JTAG works as well</td></tr>
+<tr><td><strong>Speed</strong></td><td>The highest clock to use. Lower it for long wires</td></tr>
+<tr><td><strong>Mode</strong></td><td><em>Normal</em> is right for most boards. <em>Under reset</em> reaches a firmware that sleeps or switches the debug pins off. <em>Hot plug</em> does not disturb the running firmware</td></tr>
+<tr><td><strong>Reset</strong></td><td>How the device is reset</td></tr>
+<tr><td><strong>Access port</strong></td><td>Only for devices with several cores</td></tr>
+</tbody>
+</table>
+<h2 id="2-add-the-firmware">2. Add the firmware</h2>
+<p>Drop the file on the window or click <strong>Add files</strong> (<kbd>Ctrl+O</kbd>). HEX, S19, BIN and ELF files work. Several files at once are fine, for example a bootloader and an application. Only ticked files are written. The app remembers the files and all settings for the next start.</p>
+<figure><a href="images/stm32_04_file.png"><img src="images/stm32_04_file.png" alt="The firmware file in the list, and the button that is now ready" width="1400" height="956"></a></figure>
+<p class="note"><strong><code>.bin</code> files have no addresses.</strong> Set the address in the list. <code>0x08000000</code> is the start of the flash.</p>
+<h2 id="3-program">3. Program</h2>
+<p>Press <strong>Program &amp; Verify</strong> (<kbd>F5</kbd>).</p>
+<figure><a href="images/stm32_05_done.png"><img src="images/stm32_05_done.png" alt="After programming: result, device and flash sectors" width="1400" height="956"></a></figure>
+<ol>
+<li>The button does everything: connect, erase, write, check and start the firmware.</li>
+<li>The result appears right above it.</li>
+<li>The card shows the device that was found.</li>
+<li>The map shows the sectors of the flash. Green ones are verified.</li>
+</ol>
+<p>Four settings are always visible under <strong>When programming</strong>:</p>
+<table>
+<thead><tr><th>Setting</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><strong>Write only what changed</strong></td><td>Leaves sectors alone that already hold the right data. An unchanged firmware takes only a moment</td></tr>
+<tr><td><strong>Verify</strong></td><td>Compares the flash with your file</td></tr>
+<tr><td><strong>Start the firmware when done</strong></td><td>Resets the device afterwards</td></tr>
+<tr><td><strong>Program again when a file changes</strong></td><td>Programs after every build, without a key press</td></tr>
+</tbody>
+</table>
+<p>The rest is under <strong>More options</strong>:</p>
+<figure><a href="images/stm32_06_options.png"><img src="images/stm32_06_options.png" alt="More options for programming" width="1400" height="956"></a></figure>
+<table>
+<thead><tr><th>Option</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><strong>Erase the whole chip first</strong></td><td>Also removes data outside your files</td></tr>
+<tr><td><strong>Keep other data in shared sectors</strong></td><td>Writes back what your file does not cover in a sector</td></tr>
+<tr><td><strong>Verify byte by byte</strong></td><td>Reads everything back instead of comparing checksums</td></tr>
+<tr><td><strong>Remove read-out protection if set</strong></td><td>Unlocks a protected device. This erases its whole flash</td></tr>
+<tr><td><strong>Option bytes</strong></td><td>Settings that are written after the firmware (<a href="#4-turn-on-read-out-protection">step 4</a>)</td></tr>
+<tr><td><strong>External memory</strong></td><td>The loader for a flash chip on your board</td></tr>
+</tbody>
+</table>
+<h2 id="4-turn-on-read-out-protection">4. Turn on read-out protection</h2>
+<p>Skip this step if nobody needs to be kept from reading your firmware.</p>
+<ol>
+<li>Open the <strong>Option bytes</strong> tab. It shows all settings of the device with their meaning.</li>
+<li>Set <strong>RDP</strong> to <strong>Level 1</strong>.</li>
+<li><strong>Use when programming</strong> protects every board you program from now on, right after its firmware.</li>
+<li><strong>Apply</strong> changes only the board that is connected. You see a list of the changes and confirm it.</li>
+</ol>
+<figure><a href="images/stm32_07_protect.png"><img src="images/stm32_07_protect.png" alt="Option bytes with RDP set to level 1" width="1400" height="956"></a></figure>
+<p class="note"><strong>Never choose level 2 unless you really mean it.</strong> It is permanent: nobody can program or debug the device again, not even you. The app asks for a separate confirmation for everything that cannot be undone.</p>
+<p>A protected device shows it in the card on the left. <strong>Remove protection…</strong> unlocks it again and erases the whole flash.</p>
+<figure><a href="images/stm32_08_protected.png"><img src="images/stm32_08_protected.png" alt="A protected device with the Remove protection button" width="1400" height="956"></a></figure>
+<h2 id="5-program-one-board-after-another">5. Program one board after another</h2>
+<p>Open the <strong>Production</strong> tab.</p>
+<figure><a href="images/stm32_12_production.png"><img src="images/stm32_12_production.png" alt="Production: three boards passed, serial numbers counted up" width="1400" height="956"></a></figure>
+<ol>
+<li>Turn on <strong>Automatic mode</strong> (<kbd>Ctrl+M</kbd>). Every board is programmed once, as soon as it is connected. Without automatic mode, press <kbd>F5</kbd> for each board.</li>
+<li>The large field shows <strong>PASS</strong> or <strong>FAIL</strong>. Take the board off and connect the next one.</li>
+<li>The counters and the history show how many boards passed.</li>
+<li><strong>Write a serial number</strong> gives every board its own number at the address you choose. It counts up only after a board has passed.</li>
+</ol>
+<h2 id="6-look-at-the-memory">6. Look at the memory</h2>
+<p>Open the <strong>Memory</strong> tab.</p>
+<figure><a href="images/stm32_09_memory.png"><img src="images/stm32_09_memory.png" alt="Memory page with a part of the flash" width="1400" height="956"></a></figure>
+<ol>
+<li>Enter an address and a size, for example <code>0x400</code> or <code>64K</code>, or choose a memory in the list on the left.</li>
+<li>Press <strong>Read</strong> (<kbd>F6</kbd>).</li>
+<li><strong>Live</strong> reads again and again while the firmware runs, for example to watch a variable in RAM.</li>
+<li><strong>Compare with file…</strong> marks every byte that differs from a file.</li>
+</ol>
+<p>You can type into the bytes and write them back with <strong>Write changes</strong>. Other data in the same flash sector is kept. <strong>Save as…</strong> saves what you see as HEX, S19 or BIN. <strong>Read all</strong> in the toolbar reads the whole flash, for example for a backup.</p>
+<h2 id="7-find-out-why-a-firmware-crashed">7. Find out why a firmware crashed</h2>
+<p>Open the <strong>Core</strong> tab. It needs an ST-LINK or a J-Link.</p>
+<figure><a href="images/stm32_10_core.png"><img src="images/stm32_10_core.png" alt="Core page with registers and fault analysis" width="1400" height="956"></a></figure>
+<ol>
+<li><strong>Halt</strong> stops the core. <strong>Step</strong> (<kbd>F10</kbd>) executes one instruction, <strong>Run</strong> continues.</li>
+<li>The registers of the stopped core. Double-click a value to change it. <strong>PC</strong> is where the firmware is now, <strong>LR</strong> where it came from.</li>
+<li><strong>Fault analysis</strong> explains a hard fault in words.</li>
+</ol>
+<p>To examine a device that has already crashed, set <em>Mode</em> to <strong>Hot plug</strong> before you connect. A reset would erase the traces.</p>
+<h2 id="8-see-the-output-of-printf">8. See the output of printf</h2>
+<p>The <strong>SWO console</strong> shows what your firmware sends with <code>ITM_SendChar</code>. You need an ST-LINK whose <strong>SWO</strong> wire is connected and a Cortex-M3 or higher. Set <strong>Core clock</strong> to the clock of your firmware (<code>SystemCoreClock</code>) and press <strong>Start</strong>. If the text is garbled, this value is wrong.</p>
+<figure><a href="images/stm32_11_swo.png"><img src="images/stm32_11_swo.png" alt="SWO console with the output of a firmware" width="1400" height="956"></a></figure>
+<h2 id="9-other-connections">9. Other connections</h2>
+<p>Choose them in the same <strong>Connection</strong> list.</p>
+<table>
+<thead><tr><th>Connection</th><th>What you need</th></tr></thead>
+<tbody>
+<tr><td><strong>ST-LINK</strong> (V2, V2-1, V3)</td><td>ST's USB driver</td></tr>
+<tr><td><strong>J-Link</strong></td><td>SEGGER's J-Link software, or an installed STM32CubeProgrammer</td></tr>
+<tr><td><strong>UART</strong></td><td>A USB-serial adapter on the bootloader pins of the device, with TX and RX crossed</td></tr>
+<tr><td><strong>USB bootloader (DFU)</strong></td><td>The USB connector of the device, and the WinUSB driver</td></tr>
+<tr><td><strong>I2C, SPI, CAN</strong></td><td>The bridge connector of an STLINK-V3, and an installed STM32CubeProgrammer</td></tr>
+<tr><td><strong>Simulator</strong></td><td>Nothing</td></tr>
+</tbody>
+</table>
+<p>All except the debug probes and the simulator use the bootloader inside the device. Start it first: set <strong>BOOT0</strong> high and reset the board. Memory, option bytes and production work there too; <strong>Core</strong> and <strong>SWO console</strong> need a debug probe.</p>
+<p>For <strong>UART</strong>, choose the COM port and, under <strong>Settings</strong>, the baud rate. If DTR and RTS of your adapter are wired to BOOT0 and NRST, the app can start the bootloader by itself: choose the wiring under <strong>Bootloader</strong>.</p>
+<figure><a href="images/stm32_03_uart.png"><img src="images/stm32_03_uart.png" alt="UART connection with its settings" width="1400" height="956"></a></figure>
+<h2 id="10-if-the-device-does-not-answer">10. If the device does not answer</h2>
+<figure><a href="images/stm32_13_no_answer.png"><img src="images/stm32_13_no_answer.png" alt="Connection failed: reason, settings and Try again" width="1400" height="956"></a></figure>
+<ol>
+<li>The red field says what is wrong. Check the wires and the power of the board first.</li>
+<li>Open <strong>Settings</strong>, set <em>Mode</em> to <strong>Under reset</strong> (needs the NRST wire), and try a lower <em>Speed</em>.</li>
+<li>Press <strong>Try again</strong>.</li>
+</ol>
+<table>
+<thead><tr><th>What you see</th><th>What to do</th></tr></thead>
+<tbody>
+<tr><td>No ST-LINK in the list</td><td>Plug it into another USB port, press ⟳. Install ST's driver if it still does not appear</td></tr>
+<tr><td><em>The target has no power</em></td><td>The probe measures the voltage of the board but usually does not supply it. Connect the power supply</td></tr>
+<tr><td><em>The STM32 device files were not found</em></td><td>Install STM32CubeProgrammer, or put the folder <code>stm32pack</code> next to the program</td></tr>
+<tr><td>The device is read-out protected</td><td><strong>Remove protection…</strong> in the card. The whole flash is erased</td></tr>
+<tr><td><strong>Program &amp; Verify</strong> is grey</td><td>The line above it says what is missing</td></tr>
+</tbody>
+</table>
+<h2 id="11-command-line">11. Command line</h2>
+<div class="code"><pre><code>astprog stm32 connections
+astprog stm32 info
+astprog stm32 program boot.bin@0x08000000 app.hex --set RDP=0xBB
+astprog stm32 read -o backup.bin --address 0x08000000 --size 64K
+astprog stm32 program app.hex -c COM5 --baud 230400
+astprog stm32 --help</code></pre></div>
+<p>Exit codes: 0 = done, 1 = error, 2 = the device differs from the file or is not blank, 3 = cancelled. With several probes connected, choose one with <code>-c</code>. The tool never guesses.</p>
+<h2 id="not-supported">Not supported</h2>
+<p>Secure firmware install (SFI/HSM), signing and SD-card/eMMC layouts for STM32MP and STM32N6, debug authentication with certificates or passwords, firmware upgrade of ST-LINK probes, and the wireless stack of the STM32WB (FUS). Use STM32CubeProgrammer for these.</p>
+<nav class="next" aria-label="Other guides">
+<a href="index.html">Guide overview</a>
+<a href="STM8.html">STM8 guide</a>
+</nav>
+</main>
+</div>
+<script>
+{
+  // show pictures in full size without leaving the page
+  const box = document.createElement('dialog');
+  box.innerHTML = '<a href="#"><img alt=""></a>';
+  document.body.append(box);
+  box.addEventListener('click', e => { e.preventDefault(); box.close(); });
+  for (const a of document.querySelectorAll('figure a'))
+    a.addEventListener('click', e => {
+      if (e.ctrlKey || e.shiftKey || e.metaKey) return;
+      e.preventDefault();
+      const small = a.querySelector('img'), big = box.querySelector('img');
+      big.src = small.src; big.alt = small.alt;
+      box.showModal();
+    });
+
+  // mark the section you are reading
+  const links = [...document.querySelectorAll('.toc a')];
+  const heads = links.map(a => document.getElementById(decodeURIComponent(a.hash.slice(1))));
+  const mark = () => {
+    let n = heads.findLastIndex(h => h.getBoundingClientRect().top < 140);
+    if (innerHeight + scrollY >= document.documentElement.scrollHeight - 2) n = heads.length - 1;
+    links.forEach((a, i) => a.classList.toggle('here', i === n));
+  };
+  addEventListener('scroll', mark, { passive: true });
+  mark();
+
+  if (navigator.clipboard)
+    for (const block of document.querySelectorAll('.code')) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = 'Copy';
+      b.addEventListener('click', async () => {
+        try { await navigator.clipboard.writeText(block.querySelector('code').textContent); b.textContent = 'Copied'; }
+        catch { b.textContent = 'Not copied'; }
+        setTimeout(() => b.textContent = 'Copy', 1500);
+      });
+      block.append(b);
+    }
+}
+</script>
+</body>
+</html>

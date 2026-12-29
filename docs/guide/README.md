@@ -41,6 +41,17 @@ What else you may need, for example for a J-Link, is listed under
 
 ---
 
+## The guide as web pages
+
+The same guide is here as HTML, to read without internet or to print: download the repository and open
+`docs/guide/index.html`. The pages need the `images` folder next to them.
+
+They are made from the `.md` files. After changing one of these, run:
+
+```powershell
+python tools\make_guide_html.py
+```
+
 ## Updating the pictures
 
 A small tool (`astguide`) drives the real app off-screen and takes the pictures, so they always match the current version.

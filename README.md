@@ -132,8 +132,9 @@ src/cli    command-line tool (astprog)
 src/ui     Qt widgets: hex view, option bytes, target/production panels, log, palette
 tests      headless tests: the flash algorithms run against the simulator for each device family; ui32_tests drives the STM32 window
 licenses   licence texts of Qt and the GCC runtime
-tools      icon generator, licence text collector (make_notices.py), guide screenshot tool (astguide) and annotator
-docs/guide step-by-step guides for STM8 and STM32, with pictures
+tools      icon generator, licence text collector (make_notices.py), guide screenshot tool (astguide) and annotator,
+           guide web pages (make_guide_html.py)
+docs/guide step-by-step guides for STM8 and STM32, with pictures; index.html is the same guide as web pages
 installer  Inno Setup script
 ```
 
