@@ -1,5 +1,6 @@
 #include "ConnectPanel.h"
-#include "Ui.h"
+#include "ui/Ui.h"
+#include "ui/Widgets.h"
 #include <QComboBox>
 #include <QCompleter>
 #include <QFormLayout>
@@ -32,8 +33,6 @@ static QComboBox *combo(std::initializer_list<std::pair<QString, int>> items, co
 static void selectData(QComboBox *c, int v) { if (const int i = c->findData(v); i >= 0) c->setCurrentIndex(i); }
 
 ConnectPanel::ConnectPanel(Engine *engine, QWidget *parent) : QWidget(parent), m_engine(engine) {
-    setObjectName("dockBody");
-    setAttribute(Qt::WA_StyledBackground);
     auto *outer = new QVBoxLayout(this);
     outer->setContentsMargins(0, 0, 0, 0);
     auto *scroll = new QScrollArea;
@@ -51,7 +50,7 @@ ConnectPanel::ConnectPanel(Engine *engine, QWidget *parent) : QWidget(parent), m
     auto *row = new QHBoxLayout;
     m_conn = new QComboBox;
     m_conn->setMinimumHeight(32);
-    m_conn->setPlaceholderText(tr("Plug in a ST-LINK or choose…"));
+    m_conn->setPlaceholderText(tr("Plug in an ST-LINK or choose…"));
     m_conn->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
     m_refresh = ui::button("refresh", {}, tr("Search again (happens by itself when something is plugged in)"));
     row->addWidget(m_conn, 1);
@@ -59,6 +58,9 @@ ConnectPanel::ConnectPanel(Engine *engine, QWidget *parent) : QWidget(parent), m
     root->addLayout(row);
     m_kindHint = ui::muted();
     root->addWidget(m_kindHint);
+    m_trySim = ui::button("chip", tr("  No board? Try the simulator"), tr("A virtual STM32 to get to know the program. Nothing real is programmed."), "plain");
+    root->addWidget(m_trySim);
+    m_settings = new Disclosure(tr("Settings"));
 
     QFormLayout *f;
     m_debugBox = formBox(&f);
@@ -66,7 +68,8 @@ ConnectPanel::ConnectPanel(Engine *engine, QWidget *parent) : QWidget(parent), m
     m_speed = combo({{"24 MHz", 24000}, {"15 MHz", 15000}, {"8 MHz", 8000}, {"4 MHz", 4000}, {"1.8 MHz", 1800}, {"950 kHz", 950}, {"480 kHz", 480}, {"240 kHz", 240}, {"100 kHz", 100}},
                     tr("Highest clock to use. The probe picks the nearest one it supports; if the connection fails, slower ones are tried by themselves."));
     m_mode = combo({{tr("Normal"), int(ConnectMode::Normal)}, {tr("Under reset"), int(ConnectMode::UnderReset)}, {tr("Hot plug (do not stop)"), int(ConnectMode::HotPlug)}},
-                   tr("Under reset: for firmware that switches the debug pins off or sleeps. Needs the NRST wire.\n"
+                   tr("Normal: tries the other ways and lower speeds by itself when the device does not answer.\n"
+                      "Under reset: for firmware that switches the debug pins off or sleeps. Needs the NRST wire.\n"
                       "Hot plug: look at a running device without stopping or resetting it."));
     m_reset = combo({{tr("Software"), int(ResetMode::Software)}, {tr("Hardware (NRST)"), int(ResetMode::Hardware)}}, tr("How the device is reset"));
     m_ap = combo({{tr("Automatic"), -1}, {"0", 0}, {"1", 1}, {"2", 2}, {"3", 3}}, tr("Access port of the core, only relevant for multi-core devices"));
@@ -75,7 +78,7 @@ ConnectPanel::ConnectPanel(Engine *engine, QWidget *parent) : QWidget(parent), m
     f->addRow(tr("Mode"), m_mode);
     f->addRow(tr("Reset"), m_reset);
     f->addRow(tr("Access port"), m_ap);
-    root->addWidget(m_debugBox);
+    m_settings->body()->addWidget(m_debugBox);
 
     m_uartBox = formBox(&f);
     m_baud = combo({{"9600", 9600}, {"19200", 19200}, {"38400", 38400}, {"57600", 57600}, {"115200", 115200}, {"230400", 230400}, {"460800", 460800}, {"921600", 921600}}, tr("The bootloader adapts to the chosen speed. Older devices only work up to 115200."));
@@ -84,7 +87,7 @@ ConnectPanel::ConnectPanel(Engine *engine, QWidget *parent) : QWidget(parent), m
                     tr("Some USB-UART adapters can start the bootloader by themselves"));
     f->addRow(tr("Baud rate"), m_baud);
     f->addRow(tr("Bootloader"), m_lines);
-    root->addWidget(m_uartBox);
+    m_settings->body()->addWidget(m_uartBox);
 
     m_hintBox = formBox(&f);
     m_hint = new QComboBox;
@@ -99,20 +102,22 @@ ConnectPanel::ConnectPanel(Engine *engine, QWidget *parent) : QWidget(parent), m
     m_bridge->setPlaceholderText("add=0x56 br=400");
     m_bridge->setToolTip(tr("Extra connection settings, as described for STM32_Programmer_CLI.\nI2C: add=0x56 br=400   SPI: br=375 cpha=0 cpol=0   CAN: br=125 fmi=0"));
     f->addRow(tr("Settings"), m_bridge);
-    root->addWidget(m_bridgeBox);
+    m_settings->body()->addWidget(m_bridgeBox);
 
     m_simBox = formBox(&f);
     m_sim = combo({{"STM32F407 (1 MB)", 0x413}, {"STM32F103 (128 KB)", 0x410}, {"STM32G431 (128 KB)", 0x468}}, tr("The simulator runs ST's real flash algorithms on a virtual device"));
     f->addRow(tr("Device"), m_sim);
     root->addWidget(m_simBox);
 
-    m_connect = ui::button("connect", tr("  Connect"), {}, "primary");
-    m_connect->setMinimumHeight(38);
-    root->addWidget(m_connect);
+    root->addWidget(m_settings);
+    // Not the main button: programming connects by itself.
+    m_connect = ui::button("connect", tr("  Connect"), tr("Only needed to look at the device. Programming connects by itself. (F9)"), "plain");
+    m_connect->setMinimumHeight(34);
     m_state = new QLabel;
     m_state->setObjectName("chip");
     m_state->setWordWrap(true);
     root->addWidget(m_state);
+    root->addWidget(m_connect);
 
     root->addSpacing(8);
     root->addWidget(section(tr("Device")));
@@ -144,6 +149,9 @@ ConnectPanel::ConnectPanel(Engine *engine, QWidget *parent) : QWidget(parent), m
     });
     connect(m_refresh, &QPushButton::clicked, this, &ConnectPanel::rescanRequested);
     connect(m_connect, &QPushButton::clicked, this, [this] { m_engine->isConnected() ? emit disconnectRequested() : emit connectRequested(); });
+    connect(m_trySim, &QPushButton::clicked, this, [this] { select("sim"); });
+    for (auto *c : {m_port, m_speed, m_mode, m_reset, m_ap, m_baud, m_lines}) connect(c, qOverload<int>(&QComboBox::currentIndexChanged), this, &ConnectPanel::updateSummary);
+    connect(m_bridge, &QLineEdit::textChanged, this, &ConnectPanel::updateSummary);
     connect(m_unprotect, &QPushButton::clicked, this, &ConnectPanel::unprotectRequested);
     connect(m_engine, &Engine::stateChanged, this, [this] { if (m_engine->state() != Engine::State::Disconnected) m_error.clear(); refreshState(); });
     connect(m_engine, &Engine::infoChanged, this, &ConnectPanel::refreshState);
@@ -224,6 +232,7 @@ void ConnectPanel::loadSettings() {
     m_wantedHint = s.value("hint", 0).toInt();
     m_bridge->setText(s.value("bridge").toString());
     selectData(m_sim, s.value("sim", 0x413).toInt());
+    m_settings->setOpen(s.value("settingsOpen", false).toBool());
 }
 
 void ConnectPanel::saveSettings() const {
@@ -240,6 +249,7 @@ void ConnectPanel::saveSettings() const {
     s.setValue("hint", m_hint->currentData());
     s.setValue("bridge", m_bridge->text());
     s.setValue("sim", m_sim->currentData());
+    s.setValue("settingsOpen", m_settings->isOpen());
 }
 
 void ConnectPanel::kindChanged() {
@@ -247,23 +257,41 @@ void ConnectPanel::kindChanged() {
     const int k = c ? int(c->kind) : -1;
     m_debugBox->setVisible(k == ConnectionInfo::StLink || k == ConnectionInfo::JLink);
     m_uartBox->setVisible(k == ConnectionInfo::Uart);
-    m_hintBox->setVisible(k == ConnectionInfo::Dfu);
     m_bridgeBox->setVisible(k == ConnectionInfo::Bridge);
-    m_simBox->setVisible(k == ConnectionInfo::Simulator);
+    updateSummary();
     QString hint;
     switch (k) {
     case -1: hint = tr("No probe found. ST-LINK, J-Link and USB bootloaders appear here as soon as they are plugged in."); break;
     case ConnectionInfo::Uart: hint = tr("Set BOOT0 high, reset the board, then connect. TX and RX are crossed."); break;
     case ConnectionInfo::Dfu: hint = tr("The device runs its USB bootloader."); break;
-    case ConnectionInfo::Bridge: hint = tr("Uses the bridge connector of a STLINK-V3 through ST's command-line tool."); break;
+    case ConnectionInfo::Bridge: hint = tr("Uses the bridge connector of an STLINK-V3 through ST's command-line tool."); break;
     case ConnectionInfo::Simulator: hint = tr("Virtual device: nothing real is programmed."); break;
-    default: hint = c->detail;
+    default: break;
     }
+    m_conn->setToolTip(c ? c->detail : QString()); // the USB address matters only with several probes
     m_kindHint->setText(hint);
     refreshState();
+    emit selectionChanged();
 }
 
-void ConnectPanel::setError(const QString &text) { m_error = text; refreshState(); }
+void ConnectPanel::updateSummary() {
+    const ConnectionInfo *c = current();
+    QString s;
+    bool unusual = false;
+    if (c && (c->kind == ConnectionInfo::StLink || c->kind == ConnectionInfo::JLink)) {
+        s = QStringLiteral("%1 · %2").arg(m_port->currentText(), m_speed->currentText());
+        unusual = m_mode->currentData().toInt() != int(ConnectMode::Normal);
+        if (unusual) s += " · " + m_mode->currentText();
+    } else if (c && c->kind == ConnectionInfo::Uart) s = tr("%1 baud").arg(m_baud->currentText());
+    else if (c && c->kind == ConnectionInfo::Bridge) s = m_bridge->text().trimmed();
+    m_settings->setSummary(s, unusual);
+}
+
+void ConnectPanel::setError(const QString &text, bool connecting) {
+    m_error = text;
+    m_connectFailed = connecting;
+    refreshState();
+}
 
 void ConnectPanel::refreshState() {
     const auto &c = Theme::colors();
@@ -271,9 +299,18 @@ void ConnectPanel::refreshState() {
     const bool connecting = m_engine->state() == Engine::State::Connecting;
     for (QWidget *w : {(QWidget *)m_conn, m_debugBox, m_uartBox, m_hintBox, m_bridgeBox, m_simBox, (QWidget *)m_refresh}) w->setEnabled(!on && !busy);
     m_connect->setEnabled(!busy && (on || current()));
-    m_connect->setText(on ? tr("  Disconnect") : connecting ? tr("  Connecting…") : tr("  Connect"));
-    ui::setStyleName(m_connect, on ? "plain" : "primary");
-    m_connect->setIcon(Icons::get(on ? "close" : "connect", on ? c.textMuted : c.accentText));
+    m_connect->setText(on ? tr("  Disconnect") : connecting ? tr("  Connecting…") : m_connectFailed && !m_error.isEmpty() ? tr("  Try again") : tr("  Connect"));
+    m_connect->setIcon(Icons::get(on ? "close" : "connect", c.textMuted));
+    // While connected the settings cannot be changed: they make room for the device.
+    const ConnectionInfo *cur = current();
+    const int kind = cur ? int(cur->kind) : -1;
+    const bool debug = kind == ConnectionInfo::StLink || kind == ConnectionInfo::JLink;
+    m_kindHint->setVisible(!on && !m_kindHint->text().isEmpty());
+    m_trySim->setVisible(!cur && !on);
+    m_settings->setVisible(!on && (debug || kind == ConnectionInfo::Uart || kind == ConnectionInfo::Bridge));
+    m_simBox->setVisible(!on && kind == ConnectionInfo::Simulator);
+    m_hintBox->setVisible(!on && kind == ConnectionInfo::Dfu);
+    m_connect->setVisible(cur || on);
     if (on) {
         m_state->setText(tr("Connected: %1").arg(m_engine->info().connection));
         ui::setStyleName(m_state, "chipOk");
@@ -284,9 +321,10 @@ void ConnectPanel::refreshState() {
         m_state->setText(m_error);
         ui::setStyleName(m_state, "chipDanger");
     } else {
-        m_state->setText(tr("Not connected"));
+        m_state->clear();
         ui::setStyleName(m_state, "chip");
     }
+    m_state->setVisible(!m_state->text().isEmpty());
     refreshDevice();
 }
 
@@ -301,7 +339,8 @@ void ConnectPanel::refreshDevice() {
         m_details->setText(QStringLiteral("<span style='color:%1'>%2</span>").arg(Theme::colors().textMuted.name(), tr("The type is detected when you connect.")));
         return;
     }
-    m_name->setText(i.name);
+    m_name->setText(ui::deviceName(i.name));
+    m_name->setToolTip(i.name);
     m_prot->clear(); // the label measures its text again with the style that is set first
     ui::setStyleName(m_prot, i.rdpLevel == 0 ? "chipOk" : i.rdpLevel == 1 ? "chipWarn" : "chipDanger");
     m_prot->setText(i.rdpLevel == 0 ? tr("Not protected") : tr("Read-out protected, level %1").arg(i.rdpLevel));

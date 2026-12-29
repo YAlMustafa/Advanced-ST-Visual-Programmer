@@ -1,5 +1,6 @@
 #include "MemoryPage32.h"
-#include "Ui.h"
+#include "ui/Ui.h"
+#include "ui/Widgets.h"
 #include "ui/HexView.h"
 #include <QCheckBox>
 #include <QComboBox>
@@ -47,7 +48,7 @@ MemoryPage32::MemoryPage32(Engine *engine, QWidget *parent) : QWidget(parent), m
     root->addLayout(row);
 
     auto *row2 = new QHBoxLayout;
-    m_state = ui::muted(tr("Connect and read a memory range. Bytes can be edited and written back."));
+    m_state = ui::muted();
     row2->addWidget(m_state, 1);
     m_next = ui::button("goto", tr("Next difference"));
     m_compare = ui::button("verify", tr("Compare with file…"), tr("Marks every byte that differs from a firmware file"));
@@ -61,6 +62,9 @@ MemoryPage32::MemoryPage32(Engine *engine, QWidget *parent) : QWidget(parent), m
 
     m_view = new HexView;
     root->addWidget(m_view, 1);
+    m_empty = new EmptyState("memory", tr("Nothing read yet"), tr("Choose a range above and press Read. Bytes can be edited here and written back.\nEvery kind of memory works: flash, RAM, registers of the peripherals."), tr("Read the whole flash"));
+    root->addWidget(m_empty, 1);
+    connect(m_empty, &EmptyState::clicked, this, &MemoryPage32::wholeFlashRequested);
     m_info = ui::muted();
     m_info->setFont(Theme::monoFont(9));
     m_info->setMinimumHeight(20);
@@ -119,6 +123,14 @@ void MemoryPage32::updateButtons() {
     const bool busy = m_engine->busy(), data = m_area.size() > 0;
     m_read->setEnabled(!busy);
     m_write->setEnabled(!busy && data && !m_live->isChecked() && !m_view->undoStack()->isClean());
+    m_view->setVisible(data);
+    m_info->setVisible(data);
+    m_state->setVisible(data);
+    m_empty->setVisible(!data);
+    m_empty->setButton(tr("Read the whole flash"), !busy);
+    for (auto *b : {m_write, m_save, m_compare}) b->setVisible(data);
+    m_find->setVisible(data);
+    m_live->setVisible(data);
     m_save->setEnabled(data);
     m_compare->setEnabled(data);
     m_next->setVisible(m_differences > 0);

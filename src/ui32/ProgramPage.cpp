@@ -1,10 +1,12 @@
 #include "ProgramPage.h"
 #include "SectorMap.h"
-#include "Ui.h"
+#include "ui/Ui.h"
+#include "ui/Widgets.h"
 #include <QCheckBox>
 #include <QDir>
 #include <QFileInfo>
 #include <QFileSystemWatcher>
+#include <QFormLayout>
 #include <QGridLayout>
 #include <QHeaderView>
 #include <QLineEdit>
@@ -20,7 +22,15 @@ namespace ast {
 using namespace stm32;
 
 ProgramPage::ProgramPage(Engine *engine, QWidget *parent) : QWidget(parent), m_engine(engine) {
-    auto *root = new QVBoxLayout(this);
+    auto *outer = new QVBoxLayout(this);
+    outer->setContentsMargins(1, 1, 1, 1);
+    auto *page = new QScrollArea; // small windows
+    page->setWidgetResizable(true);
+    page->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    auto *content = new QWidget;
+    page->setWidget(content);
+    outer->addWidget(page);
+    auto *root = new QVBoxLayout(content);
     root->setContentsMargins(16, 14, 16, 14);
     root->setSpacing(10);
 
@@ -28,102 +38,115 @@ ProgramPage::ProgramPage(Engine *engine, QWidget *parent) : QWidget(parent), m_e
     auto *head = new QHBoxLayout;
     auto *title = new QLabel(tr("Firmware"));
     title->setObjectName("h1");
-    auto *add = ui::button("open", tr("Add files…"), tr("HEX, S19, BIN, ELF/AXF (Ctrl+O). Files can also be dropped on the window."), "plain");
+    m_addFile = ui::button("add", tr("Add…"), tr("Add another file: HEX, S19, BIN, ELF/AXF (Ctrl+O). Files can also be dropped on the window."));
     m_removeFile = ui::button("clear", tr("Remove"), tr("Take the selected files off the list"));
     head->addWidget(title);
     head->addStretch();
     head->addWidget(m_removeFile);
-    head->addWidget(add);
+    head->addWidget(m_addFile);
     root->addLayout(head);
 
     m_table = new QTableWidget(0, 5);
-    m_table->setHorizontalHeaderLabels({tr("File"), tr("Address"), tr("Data"), tr("Format"), tr("Folder")});
+    m_table->setHorizontalHeaderLabels({tr("File"), tr("Address"), tr("Size"), tr("Format"), tr("Folder")});
+    m_table->horizontalHeader()->setDefaultAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+    m_table->horizontalHeader()->setHighlightSections(false);
     m_table->verticalHeader()->hide();
-    m_table->verticalHeader()->setDefaultSectionSize(32);
+    m_table->verticalHeader()->setDefaultSectionSize(34);
     m_table->setShowGrid(false);
+    m_table->setWordWrap(false);
+    m_table->setTextElideMode(Qt::ElideMiddle);
     m_table->setSelectionBehavior(QAbstractItemView::SelectRows);
     m_table->setEditTriggers(QAbstractItemView::DoubleClicked | QAbstractItemView::EditKeyPressed);
     m_table->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Interactive);
     m_table->horizontalHeader()->setStretchLastSection(true);
-    m_table->setColumnWidth(0, 260);
-    m_table->setColumnWidth(1, 110);
+    m_table->setColumnWidth(0, 280);
+    m_table->setColumnWidth(1, 120);
     m_table->setColumnWidth(2, 100);
     m_table->setColumnWidth(3, 130);
-    m_table->setMinimumHeight(110);
-    m_table->setMaximumHeight(190);
     root->addWidget(m_table);
-    m_empty = new QLabel(tr("Drop firmware files here, or press Ctrl+O.\nHEX, S19, BIN and ELF files, several at once if you like."));
-    m_empty->setAlignment(Qt::AlignCenter);
-    m_empty->setMinimumHeight(110);
-    m_empty->setObjectName("muted");
+    m_empty = new EmptyState("drop", tr("Drop your firmware here"), tr("HEX, S19, BIN or ELF. Several files at once are fine, for example a bootloader and an application."), tr("Choose files…"));
+    m_empty->setDropZone(true);
+    m_empty->setMinimumHeight(220);
     root->addWidget(m_empty);
 
     // ------------------------------------------------------------------ options
     auto *card = ui::card();
-    auto *grid = new QGridLayout(card);
-    grid->setContentsMargins(14, 10, 14, 12);
-    grid->setHorizontalSpacing(28);
-    grid->setVerticalSpacing(4);
-    auto check = [&](const QString &text, const QString &tip, bool on, int row, int col) {
+    auto *cl = new QVBoxLayout(card);
+    cl->setContentsMargins(14, 12, 14, 10);
+    cl->setSpacing(8);
+    cl->addWidget(ui::section(tr("When programming")));
+    auto *usual = new QGridLayout;
+    auto *rare = new QGridLayout;
+    auto check = [&](QGridLayout *grid, const QString &text, const QString &tip, bool on, int row, int col) {
         auto *b = new QCheckBox(text);
         b->setToolTip(tip);
         b->setChecked(on);
         grid->addWidget(b, row, col);
         return b;
     };
-    m_skipSame = check(tr("Write only what changed"), tr("Sectors that already hold the right data are neither erased nor written. Much faster and saves flash wear."), true, 0, 0);
-    m_verify = check(tr("Verify"), tr("Compares the flash with the file after programming"), true, 1, 0);
-    m_run = check(tr("Start the firmware when done"), tr("Resets the device after programming"), true, 2, 0);
-    m_eraseChip = check(tr("Erase the whole chip first"), tr("Also removes data outside the file. Slower than writing only what changed."), false, 0, 1);
-    m_keepRest = check(tr("Keep other data in shared sectors"), tr("When a file covers a sector only partly, the rest of that sector is read first and written back."), false, 1, 1);
-    m_readback = check(tr("Verify byte by byte"), tr("Reads everything back instead of comparing checksums calculated by the device"), false, 2, 1);
-    m_auto = check(tr("Program again when a file changes"), tr("For development: every new build is written as soon as the compiler is finished"), false, 0, 2);
-    m_unprotect = check(tr("Remove read-out protection if set"), tr("The device erases its whole flash when level 1 is removed"), false, 1, 2);
-    auto *optRow = new QHBoxLayout;
+    for (auto *g : {usual, rare}) {
+        g->setContentsMargins(0, 0, 0, 0);
+        g->setHorizontalSpacing(28);
+        g->setVerticalSpacing(4);
+        g->setColumnStretch(2, 1);
+        g->setColumnMinimumWidth(0, 270);
+    }
+    m_skipSame = check(usual, tr("Write only what changed"), tr("Sectors that already hold the right data are neither erased nor written. Much faster and saves flash wear."), true, 0, 0);
+    m_verify = check(usual, tr("Verify"), tr("Compares the flash with the file after programming"), true, 1, 0);
+    m_run = check(usual, tr("Start the firmware when done"), tr("Resets the device after programming"), true, 0, 1);
+    m_auto = check(usual, tr("Program again when a file changes"), tr("For development: every new build is written as soon as the compiler is finished"), false, 1, 1);
+    cl->addLayout(usual);
+    m_more = new Disclosure(tr("More options"));
+    m_eraseChip = check(rare, tr("Erase the whole chip first"), tr("Also removes data outside the file. Slower than writing only what changed."), false, 0, 0);
+    m_keepRest = check(rare, tr("Keep other data in shared sectors"), tr("When a file covers a sector only partly, the rest of that sector is read first and written back."), false, 1, 0);
+    m_readback = check(rare, tr("Verify byte by byte"), tr("Reads everything back instead of comparing checksums calculated by the device"), false, 0, 1);
+    m_unprotect = check(rare, tr("Remove read-out protection if set"), tr("The device erases its whole flash when level 1 is removed"), false, 1, 1);
+    m_more->body()->addLayout(rare);
+    auto *form = new QFormLayout;
+    form->setLabelAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+    form->setHorizontalSpacing(14);
     m_options = new QLineEdit;
     m_options->setPlaceholderText(tr("none, or for example RDP=0xBB, BOR_LEV=2"));
-    m_options->setToolTip(tr("Written after the firmware, if the device has other values. The names are listed on the option bytes page."));
-    optRow->addWidget(new QLabel(tr("Option bytes")));
-    optRow->addWidget(m_options, 1);
-    grid->addLayout(optRow, 3, 0, 1, 2);
+    m_options->setClearButtonEnabled(true);
+    m_options->setMaximumWidth(430);
+    m_options->setToolTip(tr("Written after the firmware, if the device has other values. Easier: change them on the option bytes page and press \"Use when programming\"."));
+    form->addRow(tr("Option bytes"), m_options);
     auto *extRow = new QHBoxLayout;
-    m_loaderName = ui::muted(tr("none"));
-    auto *choose = ui::button("memory", tr("External memory…"), tr("Choose the loader for a QSPI/OSPI/FMC flash on the board"));
+    m_loaderName = new QLabel;
+    m_loaderName->setObjectName("muted");
+    auto *choose = ui::button("memory", tr("Choose…"), tr("Choose the loader for a QSPI/OSPI/FMC flash on the board"));
     m_loaderClear = ui::button("close", {}, tr("Do not use an external memory"));
+    extRow->addWidget(m_loaderName);
     extRow->addWidget(choose);
-    extRow->addWidget(m_loaderName, 1);
     extRow->addWidget(m_loaderClear);
-    grid->addLayout(extRow, 3, 2);
-    grid->setColumnStretch(2, 1);
+    extRow->addStretch();
+    form->addRow(tr("External memory"), extRow);
+    m_more->body()->addLayout(form);
+    cl->addWidget(m_more);
     root->addWidget(card);
 
-    // ------------------------------------------------------------------ action
-    auto *go = new QHBoxLayout;
-    m_program = ui::button("auto", tr("  Program && Verify"), tr("F5. Connects by itself when necessary."), "primary");
-    m_program->setMinimumHeight(46);
-    m_program->setMinimumWidth(220);
-    m_result = new QLabel;
-    m_result->setWordWrap(true);
-    m_result->setTextFormat(Qt::PlainText);
-    go->addWidget(m_program);
-    go->addSpacing(12);
-    go->addWidget(m_result, 1);
-    root->addLayout(go);
-
-    auto *mapHead = ui::section(tr("Flash sectors"));
-    root->addWidget(mapHead);
+    // ------------------------------------------------------------------ sectors
+    m_mapBox = new QWidget;
+    m_mapBox->setMinimumHeight(110);
+    auto *ml = new QVBoxLayout(m_mapBox);
+    ml->setContentsMargins(0, 6, 0, 0);
+    ml->addWidget(ui::section(tr("Flash of the device")));
     auto *scroll = new QScrollArea;
     scroll->setWidgetResizable(true);
     m_map = new SectorMap;
     scroll->setWidget(m_map);
-    root->addWidget(scroll, 1);
+    ml->addWidget(scroll, 1);
+    root->addWidget(m_mapBox, 1);
+    root->addStretch();
 
     // ------------------------------------------------------------------ behaviour
-    connect(add, &QPushButton::clicked, this, &ProgramPage::addFilesRequested);
+    connect(m_addFile, &QPushButton::clicked, this, &ProgramPage::addFilesRequested);
+    connect(m_empty, &EmptyState::clicked, this, &ProgramPage::addFilesRequested);
     connect(choose, &QPushButton::clicked, this, &ProgramPage::externalLoaderRequested);
     connect(m_loaderClear, &QPushButton::clicked, this, [this] { setExternalLoader({}); });
     connect(m_removeFile, &QPushButton::clicked, this, &ProgramPage::removeSelected);
-    connect(m_program, &QPushButton::clicked, this, &ProgramPage::programRequested);
+    for (auto *b : {m_eraseChip, m_keepRest, m_readback, m_unprotect}) connect(b, &QCheckBox::toggled, this, &ProgramPage::updateSummary);
+    connect(m_options, &QLineEdit::textChanged, this, [this] { updateSummary(); emit filesChanged(); });
     connect(m_verify, &QCheckBox::toggled, m_readback, &QCheckBox::setEnabled);
     connect(m_eraseChip, &QCheckBox::toggled, this, [this](bool on) { m_skipSame->setEnabled(!on); m_keepRest->setEnabled(!on); });
     connect(m_table, &QTableWidget::itemSelectionChanged, this, [this] { m_removeFile->setEnabled(!m_table->selectedItems().isEmpty()); });
@@ -136,7 +159,7 @@ ProgramPage::ProgramPage(Engine *engine, QWidget *parent) : QWidget(parent), m_e
             if (ui::parse(it->text(), &a)) { f.address = a; f.load(); }
         }
         // Not from inside the signal of the item that is replaced.
-        QTimer::singleShot(0, this, [this] { rebuildTable(); });
+        QTimer::singleShot(0, this, [this] { rebuildTable(); emit filesChanged(); });
     });
     m_watcher = new QFileSystemWatcher(this);
     m_changed = new QTimer(this);
@@ -156,6 +179,7 @@ ProgramPage::ProgramPage(Engine *engine, QWidget *parent) : QWidget(parent), m_e
         watch();
         if (!changed) return;
         rebuildTable();
+        emit filesChanged();
         if (m_auto->isChecked() && std::none_of(m_files.begin(), m_files.end(), [](const FirmwareFile &f) { return f.enabled && !f.error.isEmpty(); })) emit programRequested();
     });
     connect(m_engine, &Engine::infoChanged, this, &ProgramPage::refreshPlan);
@@ -221,13 +245,17 @@ void ProgramPage::rebuildTable() {
         addr->setToolTip(bin ? tr("Double-click to change where the binary file goes") : tr("From the file"));
         cell(2, f.error.isEmpty() ? ui::size(f.bytes()) : tr("error"));
         cell(3, f.error.isEmpty() ? HexFile::formatName(f.format) : f.error)->setToolTip(f.error);
-        cell(4, fi.absolutePath())->setToolTip(f.path);
+        cell(4, QDir::toNativeSeparators(fi.absolutePath()))->setToolTip(f.path);
         if (!f.error.isEmpty()) for (int k = 2; k < 4; ++k) m_table->item(r, k)->setForeground(c.danger);
     }
     m_updating = false;
     m_table->setVisible(!m_files.isEmpty());
     m_empty->setVisible(m_files.isEmpty());
+    // As high as its rows: what comes next is not pushed out of sight.
+    const int rows = std::clamp(int(m_files.size()), 1, 6);
+    m_table->setFixedHeight(m_table->horizontalHeader()->sizeHint().height() + rows * 34 + 14);
     m_removeFile->setVisible(!m_files.isEmpty());
+    m_addFile->setVisible(!m_files.isEmpty());
     m_removeFile->setEnabled(!m_table->selectedItems().isEmpty());
     refreshPlan();
 }
@@ -238,6 +266,7 @@ void ProgramPage::refreshPlan() {
     const Region *show = nullptr;
     if (m_engine->isConnected())
         for (const Region &r : m_engine->regions()) if (r.kind == RegionKind::Flash && !r.sectors.isEmpty()) { show = &r; break; }
+    m_mapBox->setVisible(show);
     m_map->setRegion(show);
     m_map->setPlanned(all);
     setBusy(m_engine->busy());
@@ -260,17 +289,37 @@ ProgramJob ProgramPage::job() {
     return j;
 }
 
+QString ProgramPage::summary() const {
+    QStringList names;
+    for (const FirmwareFile &f : m_files) if (f.enabled) names << QFileInfo(f.path).fileName();
+    if (names.isEmpty()) return m_options->text().trimmed().isEmpty() ? QString() : tr("Option bytes only");
+    return names.size() == 1 ? names.first() : tr("%1 files").arg(names.size());
+}
+
 void ProgramPage::setOptionBytes(const QString &text) { m_options->setText(text); }
 
-void ProgramPage::showResult(bool ok, const QString &text) {
-    const auto &c = Theme::colors();
-    m_result->setStyleSheet(text.isEmpty() ? QString() : QStringLiteral("color:%1; font-size:11pt; font-weight:600;").arg((ok ? c.success : c.danger).name()));
-    m_result->setText(text);
+void ProgramPage::setDropHighlight(bool on) { m_empty->setDropZone(true, on); }
+
+void ProgramPage::refreshTheme() {
+    m_empty->refreshTheme();
+    m_more->refreshTheme();
+    rebuildTable();
 }
 
 void ProgramPage::setBusy(bool busy) {
-    m_program->setEnabled(!busy && std::any_of(m_files.begin(), m_files.end(), [](const FirmwareFile &f) { return f.enabled; }));
     if (busy) m_map->resetStates();
+}
+
+void ProgramPage::updateSummary() {
+    // Hidden settings must never be a surprise.
+    QStringList on;
+    if (m_eraseChip->isChecked()) on << tr("erases the whole chip");
+    if (m_keepRest->isChecked()) on << tr("keeps other data");
+    if (m_readback->isChecked()) on << tr("verifies byte by byte");
+    if (m_unprotect->isChecked()) on << tr("removes protection");
+    if (const QString o = m_options->text().trimmed(); !o.isEmpty()) on << tr("option bytes %1").arg(o);
+    if (!m_loader.isEmpty()) on << tr("external memory %1").arg(QFileInfo(m_loader).completeBaseName());
+    m_more->setSummary(on.isEmpty() ? QString() : tr("In use: %1").arg(on.join(", ")), !on.isEmpty());
 }
 
 void ProgramPage::setExternalLoader(const QString &path) {
@@ -278,6 +327,7 @@ void ProgramPage::setExternalLoader(const QString &path) {
     m_loader = path;
     m_loaderName->setText(path.isEmpty() ? tr("none") : QFileInfo(path).completeBaseName());
     m_loaderClear->setVisible(!path.isEmpty());
+    updateSummary();
     if (changed) emit externalLoaderChanged(path);
 }
 
@@ -292,6 +342,7 @@ void ProgramPage::loadSettings() {
     m_run->setChecked(s.value("run", true).toBool());
     m_auto->setChecked(s.value("auto", false).toBool());
     m_unprotect->setChecked(s.value("unprotect", false).toBool());
+    m_more->setOpen(s.value("moreOpen", false).toBool());
     if (const QString l = s.value("loader").toString(); QFileInfo::exists(l)) setExternalLoader(l);
     const int n = s.beginReadArray("files");
     for (int i = 0; i < n; ++i) {
@@ -321,6 +372,7 @@ void ProgramPage::saveSettings() const {
     s.setValue("auto", m_auto->isChecked());
     s.setValue("unprotect", m_unprotect->isChecked());
     s.setValue("loader", m_loader);
+    s.setValue("moreOpen", m_more->isOpen());
     s.remove("files");
     s.beginWriteArray("files", int(m_files.size()));
     for (int i = 0; i < m_files.size(); ++i) {

@@ -1,5 +1,6 @@
 #include "CorePage.h"
-#include "Ui.h"
+#include "ui/Ui.h"
+#include "ui/Widgets.h"
 #include <QHeaderView>
 #include <QLineEdit>
 #include <QTableWidget>
@@ -34,10 +35,17 @@ CorePage::CorePage(Engine *engine, QWidget *parent) : QWidget(parent), m_engine(
     root->addLayout(head);
     m_hint = ui::muted();
     root->addWidget(m_hint);
-    auto *body = new QHBoxLayout;
+    m_empty = new EmptyState("chip", tr("Look inside the running device"), {}, tr("Connect"));
+    root->addWidget(m_empty, 1);
+    connect(m_empty, &EmptyState::clicked, this, &CorePage::connectRequested);
+    m_body = new QWidget;
+    auto *body = new QHBoxLayout(m_body);
+    body->setContentsMargins(0, 0, 0, 0);
     body->setSpacing(14);
     m_regs = new QTableWidget(0, 4);
     m_regs->setHorizontalHeaderLabels({tr("Register"), tr("Value"), tr("Register"), tr("Value")});
+    m_regs->horizontalHeader()->setDefaultAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+    m_regs->horizontalHeader()->setHighlightSections(false);
     m_regs->verticalHeader()->hide();
     m_regs->verticalHeader()->setDefaultSectionSize(28);
     m_regs->setFont(Theme::monoFont(10));
@@ -58,7 +66,7 @@ CorePage::CorePage(Engine *engine, QWidget *parent) : QWidget(parent), m_engine(
     cl->addStretch();
     card->setMinimumWidth(300);
     body->addWidget(card, 2);
-    root->addLayout(body, 1);
+    root->addWidget(m_body, 1);
 
     connect(m_regs, &QTableWidget::itemChanged, this, [this](QTableWidgetItem *it) {
         if (m_updating || !(it->column() & 1)) return;
@@ -79,11 +87,17 @@ CorePage::CorePage(Engine *engine, QWidget *parent) : QWidget(parent), m_engine(
 
 void CorePage::updateButtons() {
     const bool on = m_engine->canDebug(), idle = !m_engine->busy();
+    m_empty->setVisible(!on);
+    m_body->setVisible(on);
+    m_hint->setVisible(on);
+    m_state->setVisible(on);
+    for (auto *b : m_buttons) b->setVisible(on);
     for (int i = 0; i < 5; ++i) m_buttons[i]->setEnabled(on && idle && (i == Halt ? !m_halted : i == Run || i == Step ? m_halted : true));
     if (!on) {
         m_state->setText(tr("not connected"));
         ui::setStyleName(m_state, "chip");
-        m_hint->setText(m_engine->isConnected() ? tr("The core can only be controlled with a debug probe (SWD or JTAG).") : tr("Connect with a debug probe to stop the core and look at its registers. Use the connection mode \"Hot plug\" to examine a crashed device without a reset."));
+        m_empty->setText(m_engine->isConnected() ? tr("The core can only be controlled with a debug probe (SWD or JTAG).") : tr("Connect with a debug probe to stop the core, step through instructions and see why a firmware crashed.\nThe connection mode \"Hot plug\" examines a crashed device without a reset."));
+        m_empty->setButton(tr("Connect"), idle && !m_engine->isConnected());
         m_regs->setRowCount(0);
         m_fault->clear();
     } else m_hint->setText(m_halted ? tr("Double-click a value to change it. Values that changed are highlighted.") : tr("Registers are shown while the core is halted."));

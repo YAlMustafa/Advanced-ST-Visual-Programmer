@@ -1,6 +1,7 @@
 #include "MemoryPage.h"
 #include "Icons.h"
 #include "Theme.h"
+#include "Widgets.h"
 #include <QApplication>
 #include <QComboBox>
 #include <QRegularExpression>
@@ -25,6 +26,7 @@ static QString sizeText(uint32_t bytes) {
 static QPushButton *ghost(const QString &icon, const QString &text, const QString &tip) {
     auto *b = new QPushButton(Icons::get(icon, Theme::colors().textMuted), text);
     b->setObjectName("ghost");
+    b->setProperty("uiIcon", icon);
     b->setToolTip(tip);
     b->setCursor(Qt::PointingHandCursor);
     return b;
@@ -44,7 +46,8 @@ MemoryPage::MemoryPage(Session *session, AreaKind kind, QWidget *parent)
     root->setSpacing(8);
 
     // ---- header row
-    auto *head = new QHBoxLayout;
+    m_headRow = new FittingRow;
+    auto *head = m_headRow->row();
     head->setSpacing(10);
     m_title = new QLabel(Devices::areaName(kind));
     m_title->setObjectName("h1");
@@ -52,10 +55,12 @@ MemoryPage::MemoryPage(Session *session, AreaKind kind, QWidget *parent)
     m_file = stat("chipAccent");
     head->addWidget(m_title);
     head->addWidget(m_range);
-    head->addWidget(m_file);
     head->addStretch();
-    auto *bLoad = ghost("open", tr("Load"), tr("Load a HEX / S19 / BIN file into this area"));
-    auto *bSave = ghost("save", tr("Save"), tr("Save this area to a file"));
+    auto *only = new QLabel(tr("Only this memory:"));
+    only->setObjectName("muted");
+    head->addWidget(only);
+    auto *bLoad = ghost("open", tr("Load…"), tr("Load a HEX / S19 / BIN file into this area"));
+    auto *bSave = ghost("save", tr("Save…"), tr("Save this area to a file"));
     auto *bRead = ghost("read", tr("Read"), tr("Read this area from the target"));
     auto *bProg = ghost("program", tr("Program"), tr("Program this area only"));
     auto *bVer = ghost("verify", tr("Verify"), tr("Verify this area against the target"));
@@ -65,10 +70,12 @@ MemoryPage::MemoryPage(Session *session, AreaKind kind, QWidget *parent)
     connect(bRead, &QPushButton::clicked, this, [this] { emit readRequested(m_kind); });
     connect(bProg, &QPushButton::clicked, this, [this] { emit programRequested(m_kind); });
     connect(bVer, &QPushButton::clicked, this, [this] { emit verifyRequested(m_kind); });
-    root->addLayout(head);
+    m_headRow->setOptional({only, m_range});
+    root->addWidget(m_headRow);
 
     // ---- stats row
-    auto *stats = new QHBoxLayout;
+    m_statsRow = new FittingRow;
+    auto *stats = m_statsRow->row();
     stats->setSpacing(8);
     m_used = stat();
     m_modified = stat();
@@ -76,9 +83,10 @@ MemoryPage::MemoryPage(Session *session, AreaKind kind, QWidget *parent)
     m_sum = stat();
     m_crc = stat();
     m_usage = new QProgressBar;
-    m_usage->setFixedWidth(120);
+    m_usage->setFixedWidth(50);
     m_usage->setFixedHeight(8);
     m_usage->setTextVisible(false);
+    stats->addWidget(m_file);
     stats->addWidget(m_used);
     stats->addWidget(m_usage);
     stats->addWidget(m_modified);
@@ -86,28 +94,28 @@ MemoryPage::MemoryPage(Session *session, AreaKind kind, QWidget *parent)
     stats->addStretch();
     stats->addWidget(m_sum);
     stats->addWidget(m_crc);
-    root->addLayout(stats);
+    m_statsRow->setOptional({m_usage, m_crc, m_sum});
+    root->addWidget(m_statsRow);
 
     // ---- tools row
     auto *tools = new QHBoxLayout;
     tools->setSpacing(6);
     m_goto = new QLineEdit;
-    m_goto->setPlaceholderText(tr("Go to address…  (Ctrl+G)"));
-    m_goto->setFixedWidth(190);
+    m_goto->setPlaceholderText(tr("Go to address…"));
+    m_goto->setToolTip(tr("Go to an address (Ctrl+G)"));
+    m_goto->setFixedWidth(180);
     m_goto->setFont(Theme::monoFont(9));
     m_goto->addAction(Icons::get("goto", Theme::colors().textMuted), QLineEdit::LeadingPosition);
     m_find = new QLineEdit;
-    m_find->setPlaceholderText(tr("Find bytes, e.g. 82 00 80   (Ctrl+F)"));
+    m_find->setPlaceholderText(tr("Find bytes, for example 82 00 80"));
     m_find->setFont(Theme::monoFont(9));
     m_find->addAction(Icons::get("search", Theme::colors().textMuted), QLineEdit::LeadingPosition);
     m_findMode = new QComboBox;
     m_findMode->addItems({tr("Hex"), tr("Text")});
     m_findMode->setFixedWidth(78);
-    auto *prev = new QToolButton;
-    prev->setText(QStringLiteral("‹"));
+    auto *prev = ghost("up", {}, {});
     prev->setToolTip(tr("Find previous (Shift+Enter)"));
-    auto *next = new QToolButton;
-    next->setText(QStringLiteral("›"));
+    auto *next = ghost("down", {}, {});
     next->setToolTip(tr("Find next (Enter)"));
     auto *fill = ghost("fill", tr("Fill…"), tr("Fill the selection with a value"));
     auto *clear = ghost("clear", tr("Clear"), tr("Mark selection as not loaded (Del)"));
@@ -125,8 +133,8 @@ MemoryPage::MemoryPage(Session *session, AreaKind kind, QWidget *parent)
     connect(m_find, &QLineEdit::returnPressed, this, [this] {
         doFind(QApplication::keyboardModifiers() & Qt::ShiftModifier);
     });
-    connect(prev, &QToolButton::clicked, this, [this] { doFind(true); });
-    connect(next, &QToolButton::clicked, this, [this] { doFind(false); });
+    connect(prev, &QPushButton::clicked, this, [this] { doFind(true); });
+    connect(next, &QPushButton::clicked, this, [this] { doFind(false); });
     connect(fill, &QPushButton::clicked, this, &MemoryPage::fillDialog);
 
     // ---- hex view inside a rounded frame
@@ -137,12 +145,22 @@ MemoryPage::MemoryPage(Session *session, AreaKind kind, QWidget *parent)
     m_view = new HexView;
     fl->addWidget(m_view);
     root->addWidget(frame, 1);
+    m_frame = frame;
+    m_empty = new EmptyState("drop", tr("Drop your firmware here"), tr("HEX, S19, ELF or BIN. The addresses in the file decide what goes into program memory, EEPROM and option bytes."), tr("Choose a file…"));
+    m_empty->setDropZone(true);
+    root->addWidget(m_empty, 1);
+    connect(m_empty, &EmptyState::clicked, this, &MemoryPage::openRequested);
+    connect(m_empty->addLink(tr("Read it from the device")), &QPushButton::clicked, this, [this] { emit readRequested(m_kind); });
+    connect(m_empty->addLink(tr("Start with an empty memory")), &QPushButton::clicked, this, [this] { m_manual = true; refresh(); m_view->setFocus(); });
     connect(clear, &QPushButton::clicked, m_view, &HexView::clearSelection);
     connect(m_view, &HexView::edited, this, [this] { m_session->notifyChanged(m_kind); });
 
+    m_tools = {m_goto, m_find, m_findMode, prev, next, fill, clear, bSave, bProg, bVer, m_used};
     m_view->setArea(&m_session->area(m_kind));
     refresh();
 }
+
+void MemoryPage::setDropHighlight(bool on) { m_empty->setDropZone(true, on); }
 
 void MemoryPage::refresh() {
     MemoryArea &a = m_session->area(m_kind);
@@ -153,7 +171,7 @@ void MemoryPage::refresh() {
                          .arg(a.range.start, 4, 16, QChar('0')).arg(a.range.end() - 1, 4, 16, QChar('0'))
                          .arg(sizeText(a.range.size)));
     if (!a.filePath.isEmpty()) {
-        m_file->setText(QStringLiteral("%1 · %2").arg(QFileInfo(a.filePath).fileName(), a.fileFormat));
+        m_file->setText(QStringLiteral("%1 · %2").arg(m_file->fontMetrics().elidedText(QFileInfo(a.filePath).fileName(), Qt::ElideMiddle, 190), a.fileFormat));
         m_file->setToolTip(a.filePath);
         m_file->show();
     } else if (a.hasDevice && a.definedCount() == a.size()) {
@@ -164,7 +182,12 @@ void MemoryPage::refresh() {
         m_file->hide();
     }
     const int used = a.definedCount();
-    m_used->setText(tr("Loaded <b>%1</b> / %2 bytes").arg(used).arg(a.size()));
+    const bool empty = !used && !a.hasDevice && !m_manual;
+    m_empty->setVisible(empty);
+    m_frame->setVisible(!empty);
+    for (QWidget *w : m_tools) w->setVisible(!empty);
+    for (QWidget *w : {(QWidget *)m_usage, (QWidget *)m_sum, (QWidget *)m_crc}) m_statsRow->setWanted(w, !empty);
+    m_used->setText(tr("Loaded <b>%1</b> of %2 bytes").arg(used).arg(a.size()));
     m_usage->setRange(0, std::max(1, a.size()));
     m_usage->setValue(used);
     const int mod = a.modifiedCount();

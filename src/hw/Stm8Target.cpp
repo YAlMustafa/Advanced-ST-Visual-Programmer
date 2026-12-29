@@ -318,7 +318,7 @@ bool Stm8Target::ensureUnprotected(bool autoUnlock, bool highSpeed) {
     if (!isReadoutProtected()) return false;
     if (!autoUnlock)
         throw ProtectedError(QStringLiteral("Device is read-out protected. Unlock it (mass erase) first, "
-                                            "or turn on \"Unlock read-out protection automatically\"."));
+                                            "or turn on \"Remove read-out protection if set\"."));
     m_ctx.log(LogLevel::Warning, QStringLiteral("Device is read-out protected — unlocking automatically"));
     removeProtection(highSpeed);
     return true;

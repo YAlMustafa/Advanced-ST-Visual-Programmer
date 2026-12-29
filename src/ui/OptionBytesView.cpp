@@ -30,7 +30,7 @@ OptionBytesView::OptionBytesView(Session *session, QWidget *parent) : QWidget(pa
     root->setSpacing(10);
 
     auto *head = new QHBoxLayout;
-    auto *title = new QLabel(tr("Option Bytes"));
+    auto *title = new QLabel(tr("Option bytes"));
     title->setObjectName("h1");
     m_compStatus = new QLabel;
     m_ropStatus = new QLabel;
@@ -44,6 +44,7 @@ OptionBytesView::OptionBytesView(Session *session, QWidget *parent) : QWidget(pa
         auto *b = new QPushButton(Icons::get(icon, Theme::colors().textMuted), text);
         b->setObjectName("ghost");
         b->setToolTip(tip);
+        b->setProperty("uiIcon", icon);
         head->addWidget(b);
         return b;
     };
@@ -52,6 +53,7 @@ OptionBytesView::OptionBytesView(Session *session, QWidget *parent) : QWidget(pa
     auto *vf = mk("verify", tr("Verify"), tr("Compare with the target"));
     auto *pg = new QPushButton(Icons::get("program", Theme::colors().accentText), tr("Program options"));
     pg->setObjectName("primary");
+    pg->setProperty("uiIcon", "program");
     head->addWidget(pg);
     connect(def, &QPushButton::clicked, this, [this] { m_session->resetOptionsToDefault(); });
     connect(rd, &QPushButton::clicked, this, &OptionBytesView::readRequested);
@@ -93,6 +95,8 @@ OptionBytesView::OptionBytesView(Session *session, QWidget *parent) : QWidget(pa
     m_table = new QTableWidget(0, 4);
     m_table->setHorizontalHeaderLabels({tr("Address"), tr("Byte"), tr("Value"), tr("Device")});
     m_table->verticalHeader()->hide();
+    m_table->horizontalHeader()->setDefaultAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+    m_table->horizontalHeader()->setHighlightSections(false);
     m_table->horizontalHeader()->setStretchLastSection(true);
     m_table->setShowGrid(false);
     m_table->setFont(Theme::monoFont(9));
@@ -103,7 +107,7 @@ OptionBytesView::OptionBytesView(Session *session, QWidget *parent) : QWidget(pa
     hint->setObjectName("muted");
     hint->setWordWrap(true);
     rl->addWidget(hint);
-    rawBox->setMinimumWidth(330);
+    rawBox->setMinimumWidth(290);
     body->addWidget(rawBox, 2);
     root->addLayout(body, 1);
 
@@ -301,6 +305,7 @@ void OptionBytesView::refreshValues() {
     }
     const QStringList bad = spec.invalidComplements(a.data, a.range.start);
     m_compStatus->setObjectName(bad.isEmpty() ? "chipOk" : "chipDanger");
+    m_compStatus->setVisible(!bad.isEmpty());
     m_compStatus->setText(bad.isEmpty() ? tr("complements valid") : tr("invalid complement: %1").arg(bad.join(", ")));
     repolish(m_compStatus);
     const bool prot = OptionBytes::readoutProtected(m_session->device(), a.data);

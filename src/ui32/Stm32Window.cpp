@@ -6,10 +6,11 @@
 #include "ProductionPage.h"
 #include "ProgramPage.h"
 #include "TracePage.h"
-#include "Ui.h"
+#include "ui/Ui.h"
 #include "ui/CommandPalette.h"
 #include "ui/HexView.h"
 #include "ui/LogView.h"
+#include "ui/Widgets.h"
 #include <QAction>
 #include <QApplication>
 #include <QCloseEvent>
@@ -70,16 +71,26 @@ Stm32Window::Stm32Window(QWidget *parent) : QMainWindow(parent) {
         auto *d = new QDockWidget(title, this);
         d->setObjectName(name);
         d->setWidget(w);
+        setDockTitle(d);
         addDockWidget(area, d);
         return d;
     };
     m_connect = new ConnectPanel(m_engine);
-    m_connectDock = dock(tr("STM32"), "stm32Connect", m_connect, Qt::LeftDockWidgetArea);
-    m_connectDock->setMinimumWidth(320);
+    m_action = new ActionPanel(tr("  Program && Verify"), tr("Writes the ticked files to the device and checks them (F5)"));
+    auto *side = new QWidget;
+    side->setObjectName("dockBody");
+    side->setAttribute(Qt::WA_StyledBackground);
+    auto *sl = new QVBoxLayout(side);
+    sl->setContentsMargins(1, 1, 1, 1);
+    sl->setSpacing(0);
+    sl->addWidget(m_connect, 1);
+    sl->addWidget(m_action);
+    m_connectDock = dock(tr("Target"), "stm32Connect", side, Qt::LeftDockWidgetArea);
+    m_connectDock->setMinimumWidth(330);
     m_log = new LogView;
-    m_logDock = dock(tr("LOG"), "stm32Log", m_log, Qt::BottomDockWidgetArea);
-    resizeDocks({m_logDock}, {170}, Qt::Vertical);
-    resizeDocks({m_connectDock}, {330}, Qt::Horizontal);
+    m_logDock = dock(tr("Log"), "stm32Log", m_log, Qt::BottomDockWidgetArea);
+    resizeDocks({m_logDock}, {150}, Qt::Vertical);
+    resizeDocks({m_connectDock}, {340}, Qt::Horizontal);
 
     buildActions();
     buildMenus();
@@ -98,13 +109,23 @@ Stm32Window::Stm32Window(QWidget *parent) : QMainWindow(parent) {
         // Loaded on the next connection; do that right away if a device is connected.
         if (m_engine->isConnected() && !m_engine->busy()) m_engine->disconnectTarget(false, [this](bool) { QTimer::singleShot(0, this, &Stm32Window::connectTarget); });
     });
-    connect(m_program, &ProgramPage::filesChanged, this, [this] { updateActions(); updateTitle(); });
+    connect(m_program, &ProgramPage::filesChanged, this, [this] { m_action->clearResult(); updateActions(); updateTitle(); });
+    connect(m_connect, &ConnectPanel::selectionChanged, this, [this] { m_action->clearResult(); updateActions(); });
+    connect(m_action, &ActionPanel::triggered, m_actions["program"], &QAction::trigger);
+    connect(m_action, &ActionPanel::cancelRequested, m_actions["cancel"], &QAction::trigger);
+    connect(m_action, &ActionPanel::detailsRequested, this, [this] { m_logDock->show(); m_logDock->raise(); });
+    // Without the panel the toolbar has the main button, and the status bar shows the progress.
+    connect(m_connectDock, &QDockWidget::visibilityChanged, this, [this] { updateActions(); });
+    connect(m_options, &OptionsPage::connectRequested, this, &Stm32Window::connectTarget);
+    connect(m_memory, &MemoryPage32::wholeFlashRequested, this, &Stm32Window::readWholeFlash);
+    connect(m_core, &CorePage::connectRequested, this, &Stm32Window::connectTarget);
     auto show = [this](int level, const QString &m) { log(level, m); toast(m, level); };
     connect(m_program, &ProgramPage::message, this, show);
     connect(m_memory, &MemoryPage32::message, this, show);
     connect(m_options, &OptionsPage::message, this, show);
     connect(m_core, &CorePage::message, this, show);
     connect(m_production, &ProductionPage::message, this, show);
+    connect(m_production, &ProductionPage::message, this, &Stm32Window::updateActions); // automatic mode on or off
     connect(m_options, &OptionsPage::useWhenProgramming, this, [this](const QString &t) {
         m_program->setOptionBytes(t);
         showTab(0);
@@ -114,24 +135,28 @@ Stm32Window::Stm32Window(QWidget *parent) : QMainWindow(parent) {
     connect(m_tabs, &QTabWidget::currentChanged, this, &Stm32Window::updateActions);
 
     connect(m_engine, &Engine::started, this, [this](const QString &title) {
+        m_action->begin(title + QStringLiteral("…"));
+        m_done.clear();
+        const bool bar = m_connectDock->isHidden();
         m_progress->setRange(0, 0);
-        m_progress->show();
+        m_progress->setVisible(bar);
         m_progressText->setText(title);
-        m_progressText->show();
+        m_progressText->setVisible(bar);
         m_cancel->setEnabled(true);
-        m_cancel->show();
+        m_cancel->setVisible(bar);
         m_program->setBusy(true);
         updateActions();
     });
     connect(m_engine, &Engine::logMessage, this, &Stm32Window::log);
     connect(m_engine, &Engine::progress, this, [this](qint64 d, qint64 t, const QString &stage, double speed, double left) {
-        if (t <= 0) { m_progress->setRange(0, 0); m_progressText->setText(stage); return; }
+        if (t <= 0) { m_progress->setRange(0, 0); m_progressText->setText(stage); m_action->setProgress(0, 0, stage); return; }
         m_progress->setRange(0, 1000);
         m_progress->setValue(int(1000 * d / t));
         QString s = QStringLiteral("%1  %2%").arg(stage).arg(100 * d / t);
         if (speed > 0) s += tr("  ·  %1 KB/s").arg(speed / 1024, 0, 'f', speed < 10240 ? 1 : 0);
         if (left >= 1.5) s += tr("  ·  %1 s left").arg(qRound(left));
         m_progressText->setText(s);
+        m_action->setProgress(d, t, s);
     });
     connect(m_engine, &Engine::finished, this, [this](bool ok, const QString &title, const QString &err, qint64 ms) {
         m_progress->hide();
@@ -141,8 +166,12 @@ Stm32Window::Stm32Window(QWidget *parent) : QMainWindow(parent) {
         const QString time = QStringLiteral("%1 s").arg(ms / 1000.0, 0, 'f', 2);
         const QString m = ok ? tr("%1: done in %2").arg(title, time) : tr("%1: %2").arg(title, err);
         log(int(ok ? LogLevel::Success : LogLevel::Error), m);
-        toast(m, int(ok ? LogLevel::Success : LogLevel::Error));
-        if (!ok && m_engine->state() == Engine::State::Disconnected) m_connect->setError(err);
+        const bool noDevice = !ok && m_engine->state() == Engine::State::Disconnected && err != tr("Cancelled");
+        if (noDevice) m_connect->setError(err, true);
+        m_action->end(ok, ok ? m_done : noDevice ? tr("No connection to the device. The reason is shown above.") : err);
+        // The panel tells the outcome already; the status bar only what is not there.
+        if (m_connectDock->isHidden() || (ok && m_done.isEmpty())) toast(m, int(ok ? LogLevel::Success : LogLevel::Error));
+        else m_statusMsg->clear();
         updateActions();
     });
     connect(m_engine, &Engine::stateChanged, this, [this] {
@@ -221,7 +250,7 @@ void Stm32Window::buildActions() {
     act("external", target, tr("External memory…"), "memory", {}, [this] { chooseExternalLoader(); });
     act("auto", target, tr("Automatic mode: program every new board"), "production", QKeySequence(Qt::CTRL | Qt::Key_M), [this] { showTab(5); m_production->setAuto(!m_production->autoMode()); });
     act("rescan", target, tr("Search for probes and ports"), "refresh", {}, [this] { rescan(); });
-    act("cancel", target, tr("Cancel"), "stop", Qt::Key_Escape, [this] { m_cancel->setEnabled(false); m_engine->cancel(); });
+    act("cancel", target, tr("Cancel"), "stop", Qt::Key_Escape, [this] { m_cancel->setEnabled(false); m_action->cancelling(); m_engine->cancel(); });
     act("halt", core, tr("Halt"), "stop", {}, [this] { m_core->perform(CorePage::Halt); });
     act("run", core, tr("Run"), "auto", {}, [this] { m_core->perform(CorePage::Run); });
     act("step", core, tr("Step"), "goto", Qt::Key_F10, [this] { m_core->perform(CorePage::Step); });
@@ -244,6 +273,8 @@ void Stm32Window::buildActions() {
         m_actions.insert(d == m_logDock ? "logDock" : "connectDock", a);
         m_allActions << a;
     }
+    act("shortcuts", help, tr("Keyboard shortcuts"), "keyboard", Qt::Key_F1, [this] { showShortcuts(this, m_allActions); });
+    act("guide", help, tr("User guide (online)"), "help", {}, [] { openGuide(true); });
     act("about", help, tr("About STM32 support"), "info", {}, [this] {
         QMessageBox::about(this, tr("STM32 support"),
             tr("<h3>STM32 programming</h3><p>AST Programmer %1 talks to ST-LINK probes, UART and USB bootloaders with its own drivers.</p>"
@@ -265,14 +296,14 @@ void Stm32Window::buildMenus() {
     add(tr("&Target"), {"connect", "rescan", "", "program", "verify", "", "read", "readFlash", "", "eraseUsed", "eraseChip", "blank", "", "unprotect", "external", "", "auto", "", "cancel"});
     add(tr("&Core"), {"halt", "run", "step", "", "reset", "resetHalt"});
     add(tr("&View"), {"palette", "theme", "", "tab0", "tab1", "tab2", "tab3", "tab4", "tab5", "", "goto", "find", "undo", "redo", "", "connectDock", "logDock"});
-    add(tr("&Help"), {"about"});
+    add(tr("&Help"), {"guide", "shortcuts", "", "about"});
 }
 
 void Stm32Window::buildToolbar() {
     auto &A = m_actions;
     A["open"]->setIconText(tr("Add files"));
     A["verify"]->setIconText(tr("Compare"));
-    A["readFlash"]->setIconText(tr("Read flash"));
+    A["readFlash"]->setIconText(tr("Read all"));
     A["reset"]->setIconText(tr("Reset"));
     auto *tb = addToolBar(tr("Main"));
     tb->setObjectName("stm32Toolbar");
@@ -299,7 +330,8 @@ void Stm32Window::buildToolbar() {
     go->setDefaultAction(A["program"]);
     go->setObjectName("primaryAction");
     go->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-    tb->addWidget(go);
+    m_toolbarGo = tb->addWidget(go);
+    m_toolbarGo->setVisible(false);
     auto *space = new QWidget;
     space->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
     tb->addWidget(space);
@@ -341,7 +373,10 @@ void Stm32Window::applyTheme() {
     if (auto *b = findChild<QToolButton *>("eraseMenu")) b->setIcon(Icons::get("erase"));
     ui::refreshIcons(this);
     m_log->refresh();
-    m_program->refreshPlan();
+    m_program->refreshTheme();
+    m_action->refreshTheme();
+    for (auto *d : findChildren<Disclosure *>()) d->refreshTheme();
+    for (auto *s : findChildren<EmptyState *>()) s->refreshTheme();
     m_connect->refreshState(); // after the icons: its button changes them
 }
 
@@ -358,9 +393,26 @@ void Stm32Window::toast(const QString &m, int level) {
 }
 
 void Stm32Window::updateActions() {
-    const bool idle = !m_engine->busy(), on = m_engine->isConnected(), files = !m_program->files().isEmpty();
+    const bool idle = !m_engine->busy(), on = m_engine->isConnected();
+    const bool files = std::any_of(m_program->files().begin(), m_program->files().end(), [](const FirmwareFile &f) { return f.enabled; });
     for (const char *k : {"connect", "read", "readFlash", "eraseChip", "blank", "rescan", "reset", "external", "auto", "open"}) m_actions[k]->setEnabled(idle);
-    for (const char *k : {"program", "verify", "eraseUsed"}) m_actions[k]->setEnabled(idle && files);
+    for (const char *k : {"verify", "eraseUsed"}) m_actions[k]->setEnabled(idle && files);
+    // What is missing is said where the button is.
+    const QString file = m_program->summary();
+    const ConnectionInfo *c = m_connect->current();
+    QString hint;
+    if (file.isEmpty()) hint = tr("Add a firmware file to begin.");
+    else if (!c && !on) hint = tr("Plug in an ST-LINK or choose a connection above.");
+    else {
+        hint = on ? tr("%1  →  %2").arg(file, ui::deviceName(m_engine->info().name)) : tr("%1  →  %2").arg(file, c->name);
+        if (c && c->kind == ConnectionInfo::Simulator) hint += tr("\nSimulator: nothing real is programmed.");
+    }
+    const bool ready = !file.isEmpty() && (c || on) && !m_production->autoMode();
+    if (m_production->autoMode()) hint = tr("Automatic mode is on: every new board is programmed by itself.");
+    if (auto *b = findChild<QToolButton *>("eraseMenu")) b->setEnabled(idle);
+    m_actions["program"]->setEnabled(idle && ready);
+    m_action->setReady(ready, hint);
+    m_toolbarGo->setVisible(m_connectDock->isHidden());
     m_actions["unprotect"]->setEnabled(idle && on && m_engine->info().rdpLevel == 1);
     for (const char *k : {"halt", "run", "step", "resetHalt"}) m_actions[k]->setEnabled(idle && m_engine->canDebug());
     m_actions["cancel"]->setEnabled(!idle);
@@ -368,7 +420,7 @@ void Stm32Window::updateActions() {
 }
 
 void Stm32Window::updateTitle() {
-    const QString dev = m_engine->isConnected() ? m_engine->info().name : tr("STM32");
+    const QString dev = m_engine->isConnected() ? ui::deviceName(m_engine->info().name) : tr("STM32");
     const QString file = m_program->files().isEmpty() ? QString() : QFileInfo(m_program->files().first().path).fileName() + QStringLiteral(" — ");
     setWindowTitle(QStringLiteral("%1%2 — AST Programmer").arg(file, dev));
     m_device->setText(m_engine->isConnected() ? QStringLiteral("%1  ·  %2").arg(dev, m_engine->info().connection) : tr("not connected"));
@@ -406,7 +458,7 @@ bool Stm32Window::ensureTarget() {
     if (m_engine->isConnected()) return true;
     if (!m_connect->current()) {
         m_connectDock->show();
-        const QString m = tr("No connection chosen. Plug in a ST-LINK, or pick another connection on the left.");
+        const QString m = tr("No connection chosen. Plug in an ST-LINK, or pick another connection on the left.");
         m_connect->setError(m);
         toast(m, int(LogLevel::Warning));
         return false;
@@ -427,9 +479,9 @@ void Stm32Window::programNow(bool production, bool *started) {
         if (job.image.isEmpty() && job.optionBytes.isEmpty()) throw LinkError(tr("Add a firmware file first"));
     } catch (const std::exception &e) {
         const QString m = QString::fromUtf8(e.what());
-        m_program->showResult(false, m);
+        m_action->showProblem(m);
         log(int(LogLevel::Error), m);
-        toast(m, int(LogLevel::Error));
+        if (m_connectDock->isHidden()) toast(m, int(LogLevel::Error));
         return;
     }
     // Permanent settings are confirmed once per automatic run at least; never silently.
@@ -438,7 +490,6 @@ void Stm32Window::programNow(bool production, bool *started) {
         for (auto it = job.optionBytes.begin(); it != job.optionBytes.end(); ++it) lines << QStringLiteral("%1 = 0x%2").arg(it.key()).arg(it.value(), 0, 16);
         if (!OptionsPage::confirm(this, lines, p)) return;
     }
-    m_program->showResult(true, {});
     auto res = std::make_shared<ProgramResult>();
     const bool ran = m_engine->run(tr("Program"), [job, res](Target &t, OpContext &ctx) { *res = job.execute(t, ctx); }, [this, res, production](bool ok) {
         const QString err = m_engine->lastError();
@@ -449,8 +500,8 @@ void Stm32Window::programNow(bool production, bool *started) {
                 s = tr("Done in %1 s: %2 written").arg(res->ms / 1000.0, 0, 'f', 2).arg(ui::size(res->written));
                 if (res->skipped) s += tr(", %1 of %2 sectors unchanged").arg(res->skipped).arg(res->sectors);
             }
-            m_program->showResult(true, s);
-        } else m_program->showResult(false, err);
+            m_done = s;
+        }
         if (production) m_production->jobFinished(ok, err, res->ms);
         else if (!ok && m_engine->stoppedByProtection() && m_engine->info().rdpLevel == 1) QTimer::singleShot(0, this, &Stm32Window::removeProtection);
     });
@@ -515,7 +566,7 @@ void Stm32Window::verifyFiles() {
         const auto d = t.verify(img, ctx);
         if (!d.isEmpty()) throw LinkError(tr("The device differs from the files, first at %1").arg(ui::hex(d.first())));
         ctx.log(LogLevel::Success, tr("The device holds exactly this firmware"));
-    }), [this](bool ok) { m_program->showResult(ok, ok ? tr("The device holds exactly this firmware") : m_engine->lastError()); });
+    }), [this](bool ok) { if (ok) m_done = tr("The device holds exactly this firmware"); });
 }
 
 void Stm32Window::readWholeFlash() {
@@ -586,7 +637,8 @@ void Stm32Window::loadSettings() {
     m_connect->loadSettings();
     m_program->loadSettings();
     m_production->loadSettings();
-    restoreState(s.value("stm32/windowState").toByteArray());
+    // Version 2: the main button moved into the left panel, which must not stay hidden from before.
+    restoreState(s.value("stm32/windowState").toByteArray(), 2);
 }
 
 void Stm32Window::saveSettings() {
@@ -594,7 +646,7 @@ void Stm32Window::saveSettings() {
     m_connect->saveSettings();
     m_program->saveSettings();
     m_production->saveSettings();
-    QSettings().setValue("stm32/windowState", saveState());
+    QSettings().setValue("stm32/windowState", saveState(2));
 }
 
 void Stm32Window::closeEvent(QCloseEvent *e) {
@@ -608,9 +660,16 @@ void Stm32Window::closeEvent(QCloseEvent *e) {
     e->accept();
 }
 
-void Stm32Window::dragEnterEvent(QDragEnterEvent *e) { if (e->mimeData()->hasUrls()) e->acceptProposedAction(); }
+void Stm32Window::dragEnterEvent(QDragEnterEvent *e) {
+    if (!e->mimeData()->hasUrls()) return;
+    e->acceptProposedAction();
+    m_program->setDropHighlight(true);
+}
+
+void Stm32Window::dragLeaveEvent(QDragLeaveEvent *) { m_program->setDropHighlight(false); }
 
 void Stm32Window::dropEvent(QDropEvent *e) {
+    m_program->setDropHighlight(false);
     for (const QUrl &u : e->mimeData()->urls()) if (u.isLocalFile()) openPath(u.toLocalFile());
     showTab(0);
 }

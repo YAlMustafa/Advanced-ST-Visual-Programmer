@@ -31,6 +31,7 @@ LogView::LogView(QWidget *parent) : QWidget(parent) {
         auto *b = new QPushButton(Icons::get(icon, Theme::colors().textMuted), QString());
         b->setObjectName("ghost");
         b->setToolTip(tip);
+        b->setProperty("uiIcon", icon);
         bar->addWidget(b);
         return b;
     };
@@ -91,7 +92,10 @@ void LogView::append(LogLevel level, const QString &msg) {
     if (m_entries.size() > 5000) m_entries.remove(0, 500);
     if (level == LogLevel::Error) ++m_errors;
     if (level == LogLevel::Warning) ++m_warnings;
-    m_counts->setText(tr("%1 errors · %2 warnings").arg(m_errors).arg(m_warnings));
+    QStringList n;
+    if (m_errors) n << (m_errors == 1 ? tr("1 error") : tr("%1 errors").arg(m_errors));
+    if (m_warnings) n << (m_warnings == 1 ? tr("1 warning") : tr("%1 warnings").arg(m_warnings));
+    m_counts->setText(n.join(QStringLiteral(" · ")));
     if (visible(e)) {
         m_text->appendHtml(html(e));
         m_text->verticalScrollBar()->setValue(m_text->verticalScrollBar()->maximum());

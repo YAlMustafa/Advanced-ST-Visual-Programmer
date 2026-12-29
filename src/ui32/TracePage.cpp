@@ -1,5 +1,5 @@
 #include "TracePage.h"
-#include "Ui.h"
+#include "ui/Ui.h"
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDateTime>
@@ -20,9 +20,8 @@ TracePage::TracePage(Engine *engine, QWidget *parent) : QWidget(parent), m_engin
     root->setContentsMargins(14, 12, 10, 10);
     root->setSpacing(8);
     auto *row = new QHBoxLayout;
-    auto *title = new QLabel(tr("SWO console"));
-    title->setObjectName("h1");
     m_clock = new QDoubleSpinBox;
+    m_clock->setLocale(QLocale::c()); // "16.000 MHz" everywhere, never "16,000"
     m_clock->setRange(0.1, 1000);
     m_clock->setDecimals(3);
     m_clock->setSuffix(" MHz");
@@ -37,10 +36,8 @@ TracePage::TracePage(Engine *engine, QWidget *parent) : QWidget(parent), m_engin
     for (int i = 1; i < 32; ++i) m_port->addItem(tr("Port %1").arg(i), i);
     m_time = new QCheckBox(tr("Time stamps"));
     m_start = ui::button("auto", tr("  Start"), {}, "primary");
-    auto *clear = ui::button("clear", {}, tr("Clear"));
-    auto *save = ui::button("save", {}, tr("Save the text"));
-    row->addWidget(title);
-    row->addSpacing(10);
+    auto *clear = ui::button("clear", tr("Clear"), tr("Remove the shown text"));
+    auto *save = ui::button("save", tr("Save as…"), tr("Save the text"));
     row->addWidget(new QLabel(tr("Core clock")));
     row->addWidget(m_clock);
     row->addWidget(m_rate);
@@ -77,9 +74,10 @@ TracePage::TracePage(Engine *engine, QWidget *parent) : QWidget(parent), m_engin
 
 void TracePage::updateButtons() {
     m_start->setText(m_running ? tr("  Stop") : tr("  Start"));
+    m_start->setIcon(Icons::get(m_running ? "stop" : "auto", Theme::colors().accentText));
     m_start->setEnabled(!m_engine->busy());
     for (QWidget *w : {(QWidget *)m_clock, (QWidget *)m_rate}) w->setEnabled(!m_running);
-    if (!m_running) m_state->setText(tr("Needs a ST-LINK whose SWO wire is connected, and a core from Cortex-M3 upwards."));
+    if (!m_running) m_state->setText(tr("Needs an ST-LINK whose SWO wire is connected, and a core from Cortex-M3 upwards."));
 }
 
 void TracePage::start() {

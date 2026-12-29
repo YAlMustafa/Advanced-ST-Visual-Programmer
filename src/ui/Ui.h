@@ -4,6 +4,7 @@
 #include "ui/Theme.h"
 #include <QCoreApplication>
 #include <QEvent>
+#include <QRegularExpression>
 #include <QFrame>
 #include <QLabel>
 #include <QPushButton>
@@ -57,6 +58,21 @@ inline QString size(qint64 b) {
     if (b >= 1024 && b % 1024 == 0) return QStringLiteral("%1 KB").arg(b / 1024);
     if (b >= 10240) return QStringLiteral("%1 KB").arg(b / 1024.0, 0, 'f', 1);
     return QStringLiteral("%1 bytes").arg(b);
+}
+/// ST lists every variant: "STM32F405xx/F407xx/F415xx/F417xx" becomes "STM32F405/407/415/417".
+inline QString deviceName(const QString &full) {
+    static const QRegularExpression one(QStringLiteral("^(?:STM32)?([A-Z]+)(\\d+)xx$"));
+    const QStringList parts = full.split('/');
+    if (parts.size() < 2) return full;
+    QStringList numbers;
+    QString family;
+    for (const QString &p : parts) {
+        const auto m = one.match(p.trimmed());
+        if (!m.hasMatch() || (!family.isEmpty() && m.captured(1) != family)) return full;
+        family = m.captured(1);
+        numbers << m.captured(2);
+    }
+    return "STM32" + family + numbers.join('/');
 }
 /// "0x08000000", "08000000h", "64K", "1M"; plain digits are hexadecimal when hexDefault is set.
 inline bool parse(QString t, uint32_t *out, bool hexDefault = true) {

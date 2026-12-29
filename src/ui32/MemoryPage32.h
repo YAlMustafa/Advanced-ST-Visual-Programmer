@@ -11,6 +11,7 @@ class QPushButton;
 
 namespace ast {
 
+class EmptyState;
 class HexView;
 
 /// Reads, edits, compares and saves any memory of the device.
@@ -28,6 +29,7 @@ public:
 
 signals:
     void message(int level, const QString &text);
+    void wholeFlashRequested();
 
 private:
     void refreshRegions();
@@ -42,6 +44,7 @@ private:
     Engine *m_engine;
     MemoryArea m_area;
     HexView *m_view;
+    EmptyState *m_empty;
     QComboBox *m_region;
     QLineEdit *m_addr, *m_size, *m_find;
     QPushButton *m_read, *m_write, *m_save, *m_compare, *m_next;

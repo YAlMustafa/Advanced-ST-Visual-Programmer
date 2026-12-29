@@ -13,9 +13,11 @@ class QTimer;
 
 namespace ast {
 
+class Disclosure;
+class EmptyState;
 class SectorMap;
 
-/// Files to program, options, the big button and the sector map.
+/// Files to program, options and the sector map.
 class ProgramPage : public QWidget {
     Q_OBJECT
 public:
@@ -25,7 +27,10 @@ public:
     /// Reads changed files again and collects everything. Throws LinkError.
     stm32::ProgramJob job();
     void setOptionBytes(const QString &text);
-    void showResult(bool ok, const QString &text);
+    /// What would be programmed, in a few words. Empty when there is nothing.
+    QString summary() const;
+    void setDropHighlight(bool on);
+    void refreshTheme();
     void loadSettings();
     void saveSettings() const;
     QString externalLoader() const { return m_loader; }
@@ -47,13 +52,17 @@ private:
     void rebuildTable();
     void removeSelected();
     void watch();
+    void updateSummary();
     Engine *m_engine;
     QVector<stm32::FirmwareFile> m_files;
     QTableWidget *m_table;
-    QLabel *m_empty, *m_result, *m_loaderName;
+    EmptyState *m_empty;
+    Disclosure *m_more;
+    QWidget *m_mapBox;
+    QLabel *m_loaderName;
     QCheckBox *m_eraseChip, *m_skipSame, *m_verify, *m_keepRest, *m_run, *m_auto, *m_unprotect, *m_readback;
     QLineEdit *m_options;
-    QPushButton *m_program, *m_removeFile, *m_loaderClear;
+    QPushButton *m_addFile, *m_removeFile, *m_loaderClear;
     SectorMap *m_map;
     QFileSystemWatcher *m_watcher;
     QTimer *m_changed;

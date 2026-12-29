@@ -21,6 +21,7 @@ public:
     void recordResult(bool ok, qint64 ms, const QString &detail);
     void refreshSerial();
     void setBusy(bool busy);
+    void refreshTheme();
     /// Auto mode state shown in the panel. tone: 0 neutral, 1 ok/pass, 2 fail, 3 busy.
     void setAutoMode(bool on);
     void setAutoStatus(const QString &text, int tone);

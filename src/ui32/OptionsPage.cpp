@@ -1,11 +1,13 @@
 #include "OptionsPage.h"
-#include "Ui.h"
+#include "ui/Ui.h"
+#include "ui/Widgets.h"
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QHeaderView>
 #include <QLineEdit>
+#include <QRegularExpression>
 #include <QTreeWidget>
 #include <QVBoxLayout>
 #include <QWheelEvent>
@@ -48,7 +50,7 @@ OptionsPage::OptionsPage(Engine *engine, QWidget *parent) : QWidget(parent), m_e
     head->addWidget(m_use);
     head->addWidget(m_apply);
     root->addLayout(head);
-    m_hint = ui::muted(tr("Connect to a device to see its option bytes."));
+    m_hint = ui::muted();
     root->addWidget(m_hint);
     m_tree = new QTreeWidget;
     m_tree->setColumnCount(3);
@@ -62,6 +64,9 @@ OptionsPage::OptionsPage(Engine *engine, QWidget *parent) : QWidget(parent), m_e
     m_tree->setWordWrap(true);
     m_tree->setStyleSheet(QStringLiteral("QTreeWidget{border:none;background:transparent;} QTreeWidget::item{padding:3px 4px;}"));
     root->addWidget(m_tree, 1);
+    m_empty = new EmptyState("options", tr("Option bytes"), {}, tr("Connect"));
+    root->addWidget(m_empty, 1);
+    connect(m_empty, &EmptyState::clicked, this, [this] { m_engine->isConnected() ? read() : emit connectRequested(); });
 
     connect(m_filter, &QLineEdit::textChanged, this, &OptionsPage::filter);
     connect(m_read, &QPushButton::clicked, this, &OptionsPage::read);
@@ -136,6 +141,9 @@ void OptionsPage::rebuild() {
             auto *c = new QuietCombo;
             for (const ObValue &v : i.values) {
                 QString t = v.text.simplified();
+                static const QRegularExpression filler(QStringLiteral("^or any value other than [^:]*: *"));
+                t.remove(filler); // the value is shown in front of it
+                if (!t.isEmpty()) t[0] = t[0].toUpper();
                 if (t.size() > 60) t = t.left(58) + QStringLiteral("…");
                 c->addItem(QStringLiteral("%1  %2").arg(hexOf(i, v.value), t), v.value);
                 c->setItemData(c->count() - 1, v.text, Qt::ToolTipRole);
@@ -205,9 +213,15 @@ void OptionsPage::updateButtons() {
     m_apply->setEnabled(idle && n && m_engine->isConnected());
     m_apply->setText(n ? tr("  Apply %n change(s)…", nullptr, n) : tr("  Apply"));
     if (n) m_apply->setText(n == 1 ? tr("  Apply 1 change…") : tr("  Apply %1 changes…").arg(n));
-    if (m_items.isEmpty()) m_hint->setText(m_engine->isConnected() ? tr("Not read yet.") : tr("Connect to a device to see its option bytes."));
-    else m_hint->setText(tr("%1 settings of the %2. Changes are written together, then the device restarts and the result is checked.").arg(m_items.size()).arg(m_engine->info().name));
+    if (m_items.isEmpty()) m_empty->setText(m_engine->isConnected() ? (m_engine->busy() ? tr("Reading…") : tr("They could not be read yet.")) : tr("Read-out protection, boot source, watchdogs, brown-out level and more.\nConnect to a device to see and change its settings."));
+    else m_hint->setText(tr("%1 settings of the %2. Changes are written together, then the device restarts and the result is checked.").arg(m_items.size()).arg(ui::deviceName(m_engine->info().name)));
     m_tree->setVisible(!m_items.isEmpty());
+    m_empty->setVisible(m_items.isEmpty());
+    m_empty->setButton(m_engine->isConnected() ? tr("Read") : tr("Connect"), idle);
+    m_hint->setVisible(!m_items.isEmpty() || !m_hint->text().isEmpty());
+    m_filter->setVisible(!m_items.isEmpty());
+    m_read->setVisible(!m_items.isEmpty());
+    m_apply->setVisible(!m_items.isEmpty());
 }
 
 void OptionsPage::filter(const QString &text) {

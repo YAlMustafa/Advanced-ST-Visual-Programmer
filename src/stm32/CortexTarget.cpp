@@ -144,7 +144,8 @@ void CortexTarget::connect(OpContext &ctx) {
         throw LinkError(QStringLiteral("No STM32 found: %1. %2.").arg(first, hint));
     }
     m_connected = true;
-    m_info.connection = QStringLiteral("%1 %2 kHz").arg(m_opt.port == DebugPort::Swd ? "SWD" : "JTAG").arg(m_opt.freqKHz);
+    m_info.connection = QStringLiteral("%1, %2").arg(m_opt.port == DebugPort::Swd ? "SWD" : "JTAG",
+                                                      m_opt.freqKHz >= 1000 ? QStringLiteral("%1 MHz").arg(m_opt.freqKHz / 1000.0) : QStringLiteral("%1 kHz").arg(m_opt.freqKHz));
     int rev = 0;
     const int id = detectId(&rev, ctx);
     m_internal = {};

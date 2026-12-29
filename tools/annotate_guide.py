@@ -1,4 +1,4 @@
-"""Turn the raw guide screenshots into the annotated images used by docs/guide/README.md.
+"""Turn the raw guide screenshots into the annotated images used by docs/guide.
 
     python tools/annotate_guide.py <shots-dir> [docs/guide/images]
 
@@ -55,7 +55,7 @@ def title_bar(img, title):
 
 
 def dim_outside(img, rects):
-    shade = Image.new("RGBA", img.size, (0, 0, 0, 70))
+    shade = Image.new("RGBA", img.size, (0, 0, 0, 50))
     mask = Image.new("L", img.size, 255)
     md = ImageDraw.Draw(mask)
     for x, y, w, h in rects:
@@ -66,7 +66,7 @@ def dim_outside(img, rects):
 def label(d, img_w, img_h, num, note, rect, taken):
     """Numbered pill next to the highlight; placed above, else below, else inside."""
     x, y, w, h = rect
-    text = f"{note}"
+    where, _, text = note.rpartition("|")  # "CORNER|text": inside, bottom right; "BELOW|text": under the frame
     tw = d.textlength(text, font=F_NOTE)
     pw, ph = int(tw) + 50, 30
     right = (x + w + 14, y + h // 2 - ph // 2)
@@ -74,6 +74,10 @@ def label(d, img_w, img_h, num, note, rect, taken):
     candidates = [c for c in candidates if c[0] >= 0 and c[0] + pw <= img_w] or candidates
     if w > img_w * 0.5:  # wide banners: label inside, at the right end
         candidates.insert(0, (x + w - pw - 8, y + h // 2 - ph // 2))
+    if where == "CORNER":
+        candidates.insert(0, (x + w - pw - 10, y + h - ph - 10))
+    elif where == "BELOW":
+        candidates.insert(0, (x - 6, y + h + 12))
     box = None
     for px, py in candidates:
         px = max(6, min(px, img_w - pw - 6))

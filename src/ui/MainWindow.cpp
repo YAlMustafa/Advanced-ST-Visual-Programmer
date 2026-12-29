@@ -8,6 +8,8 @@
 #include "ProductionPanel.h"
 #include "TargetPanel.h"
 #include "Theme.h"
+#include "Ui.h"
+#include "Widgets.h"
 #include "hw/Stm8Target.h"
 #include <QAction>
 #include <QApplication>
@@ -76,6 +78,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
 
     for (auto *page : m_pages) {
         connect(page, &MemoryPage::loadRequested, this, [this](AreaKind k) { openFileDialog(int(k)); });
+        connect(page, &MemoryPage::openRequested, this, [this] { openFileDialog(-1); });
         connect(page, &MemoryPage::saveRequested, this, &MainWindow::saveAreaDialog);
         connect(page, &MemoryPage::readRequested, this, [this](AreaKind k) { readAreas({k}); });
         connect(page, &MemoryPage::programRequested, this, [this](AreaKind k) { programAreas({k}, false); });
@@ -108,8 +111,9 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         if (k == AreaKind::Option) m_options->refreshValues();
         else m_pages[int(k)]->refresh();
         updateTitle();
+        updateActions();
     });
-    connect(&m_session, &Session::probesChanged, this, [this] { m_target->refreshProbes(); updateTitle(); });
+    connect(&m_session, &Session::probesChanged, this, [this] { m_target->refreshProbes(); updateTitle(); updateActions(); });
 
     connect(m_target, &TargetPanel::refreshProbesRequested, this, [this] {
         m_session.refreshProbes();
@@ -119,7 +123,12 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     });
     connect(m_target, &TargetPanel::testConnectionRequested, this, &MainWindow::testConnection);
     connect(m_target, &TargetPanel::unprotectRequested, this, &MainWindow::removeProtection);
-    connect(m_target, &TargetPanel::autoProgramRequested, this, [this] { programAreas(selectedAreas(), true); });
+    connect(m_target, &TargetPanel::sequenceChanged, this, [this] { m_action->clearResult(); updateActions(); });
+    connect(m_action, &ActionPanel::triggered, m_actions["auto"], &QAction::trigger);
+    connect(m_action, &ActionPanel::cancelRequested, m_actions["cancel"], &QAction::trigger);
+    connect(m_action, &ActionPanel::detailsRequested, this, [this] { m_logDock->show(); m_logDock->raise(); });
+    // Without the panel the toolbar has the main button, and the status bar shows the progress.
+    connect(m_targetDock, &QDockWidget::visibilityChanged, this, [this] { updateActions(); });
     connect(m_production, &ProductionPanel::runRequested, this, [this] {
         m_productionRun = true;
         programAreas(selectedAreas(), true);
@@ -131,11 +140,13 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
 
     // job feedback
     connect(&m_jobs, &JobRunner::started, this, [this](const QString &title) {
+        m_action->begin(title + QStringLiteral("…"));
+        const bool bar = m_targetDock->isHidden();
         m_progress->setRange(0, 0);
-        m_progress->show();
+        m_progress->setVisible(bar);
         m_progressLabel->setText(title);
-        m_progressLabel->show();
-        m_cancel->show();
+        m_progressLabel->setVisible(bar);
+        m_cancel->setVisible(bar);
         m_target->setBusy(true);
         m_production->setBusy(true);
         updateActions();
@@ -144,7 +155,9 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     connect(&m_jobs, &JobRunner::progress, this, [this](qint64 d, qint64 t, const QString &stage) {
         m_progress->setRange(0, 1000);
         m_progress->setValue(t > 0 ? int(1000 * d / t) : 0);
-        m_progressLabel->setText(QStringLiteral("%1  %2%").arg(stage).arg(t > 0 ? 100 * d / t : 0));
+        const QString text = t > 0 ? QStringLiteral("%1  %2%").arg(stage).arg(100 * d / t) : stage + QStringLiteral("…");
+        m_progressLabel->setText(text);
+        m_action->setProgress(d, t, text);
     });
     connect(&m_jobs, &JobRunner::finished, this, [this](bool ok, const QString &title, const QString &err, qint64 ms) {
         m_progress->hide();
@@ -155,6 +168,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         if (!ok && m_jobs.stoppedByProtection()) {
             // Not a failure: the device is protected and the user was asked whether to unlock it.
             log(LogLevel::Warning, tr("%1 stopped: device is read-out protected — nothing was written").arg(title));
+            m_action->end(false, tr("The device is read-out protected. Nothing was written."));
             updateActions();
             // The unlock question may have started the same job again; if not, this chip is done.
             QTimer::singleShot(0, this, [this] { if (!m_jobs.busy()) autoJobFinished(false); });
@@ -163,8 +177,10 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         autoJobFinished(ok);
         if (ok) log(LogLevel::Success, tr("%1 completed in %2 s").arg(title).arg(ms / 1000.0, 0, 'f', 2));
         else log(LogLevel::Error, tr("%1 failed: %2").arg(title, err));
-        toast(ok ? tr("%1 — done (%2 s)").arg(title).arg(ms / 1000.0, 0, 'f', 2) : tr("%1 — %2").arg(title, err),
-              ok ? LogLevel::Success : LogLevel::Error);
+        const QString done = tr("%1: done in %2 s").arg(title).arg(ms / 1000.0, 0, 'f', 2);
+        m_action->end(ok, ok ? done : err);
+        // The panel tells the outcome already.
+        if (m_targetDock->isHidden()) toast(ok ? done : tr("%1: %2").arg(title, err), ok ? LogLevel::Success : LogLevel::Error);
         updateActions();
     });
 
@@ -172,7 +188,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     m_session.refreshProbes();
     m_target->refreshProbes();
     refreshAll();
-    log(LogLevel::Info, tr("AST Programmer ready — native ST-LINK driver, no ST software required"));
+    log(LogLevel::Info, tr("Ready"));
 }
 
 MainWindow::~MainWindow() = default;
@@ -201,7 +217,7 @@ void MainWindow::setAutoMode(bool on) {
         for (auto k : selectedAreas()) any |= k == AreaKind::Option || m_session.area(k).anyDefined();
         if (!any) {
             m_production->setAutoMode(false);
-            toast(tr("Load a firmware file and tick the areas to program before starting auto mode"), LogLevel::Warning);
+            toast(tr("Load a firmware file and tick the areas to program before starting the automatic mode"), LogLevel::Warning);
             return;
         }
         m_prodDock->show();
@@ -214,15 +230,15 @@ void MainWindow::setAutoMode(bool on) {
                                               : tr("Waiting for a chip…\nTouch the pins to the next chip."),
                                     m_autoSim ? 2 : 3);
         if (m_autoSim)
-            log(LogLevel::Warning, tr("Auto mode is using the SIMULATOR — select the ST-LINK in the Target panel to program real chips"));
-        log(LogLevel::Info, tr("Auto mode ON — every chip that is connected gets programmed once (%1 via %2)")
+            log(LogLevel::Warning, tr("Automatic mode uses the SIMULATOR — select the ST-LINK in the Target panel to program real chips"));
+        log(LogLevel::Info, tr("Automatic mode on: every chip that is connected gets programmed once (%1 via %2)")
                                 .arg(m_session.device().name, p->name));
         m_autoTimer->start();
     } else {
         m_autoTimer->stop();
         m_autoState = AutoState::Off;
         m_production->setAutoMode(false);
-        log(LogLevel::Info, tr("Auto mode OFF"));
+        log(LogLevel::Info, tr("Automatic mode off"));
     }
     updateActions();
 }
@@ -278,7 +294,7 @@ void MainWindow::autoOnPoll(bool present, const QString &probeError) {
         }
         m_autoState = AutoState::Programming;
         m_production->setAutoStatus(tr("Chip detected — programming…\nKeep the pins on the chip."), 3);
-        log(LogLevel::Info, tr("Auto mode: chip detected"));
+        log(LogLevel::Info, tr("Automatic mode: chip detected"));
         m_productionRun = true;
         programAreas(selectedAreas(), true);
         if (!m_jobs.busy()) {
@@ -296,7 +312,7 @@ void MainWindow::autoOnPoll(bool present, const QString &probeError) {
         if (++m_autoMisses < 3) return;
         m_autoState = AutoState::Armed;
         m_autoHits = 0;
-        log(LogLevel::Info, tr("Auto mode: chip removed — ready for the next one"));
+        log(LogLevel::Info, tr("Automatic mode: chip removed — ready for the next one"));
         m_production->setAutoStatus(m_autoSim ? tr("SIMULATOR — waiting for the next virtual chip") : tr("Ready — touch the pins to the next chip."),
                                     m_autoSim ? 2 : 3);
         return;
@@ -379,8 +395,8 @@ void MainWindow::buildActions() {
     A["erase"] = act(tr("Target"), tr("Erase selected areas…"), "erase", {}, [this] { eraseAreas(selectedAreas()); });
     A["blank"] = act(tr("Target"), tr("Blank check"), "blank", {}, [this] { blankCheckAreas(selectedAreas()); });
     A["test"] = act(tr("Target"), tr("Test connection"), "plug", QKeySequence(Qt::Key_F9), [this] { testConnection(); });
-    A["unprotect"] = act(tr("Target"), tr("Unlock read-out protection…"), "unlock", {}, [this] { removeProtection(); });
-    A["autoMode"] = act(tr("Target"), tr("Auto mode — program each new chip"), "auto", QKeySequence(Qt::CTRL | Qt::Key_M),
+    A["unprotect"] = act(tr("Target"), tr("Remove read-out protection…"), "unlock", {}, [this] { removeProtection(); });
+    A["autoMode"] = act(tr("Target"), tr("Automatic mode: program every new chip"), "auto", QKeySequence(Qt::CTRL | Qt::Key_M),
                         [this] { setAutoMode(m_autoState == AutoState::Off); },
                         tr("Program every chip automatically as soon as it is connected"));
     A["probes"] = act(tr("Target"), tr("Rescan probes"), "refresh", {}, [this] { emit m_target->refreshProbesRequested(); });
@@ -412,14 +428,9 @@ void MainWindow::buildActions() {
     m_allActions << A["logDock"] << A["prodDock"] << A["targetDock"];
     // Help
     A["shortcuts"] = act(tr("Help"), tr("Keyboard shortcuts"), "keyboard", QKeySequence(Qt::Key_F1), [this] {
-        QString t = "<table cellpadding=4>";
-        for (QAction *a : m_allActions)
-            if (!a->shortcut().isEmpty())
-                t += QStringLiteral("<tr><td><b>%1</b></td><td>%2</td></tr>")
-                         .arg(a->shortcut().toString(QKeySequence::NativeText), a->text().remove('&'));
-        t += "<tr><td><b>Tab</b></td><td>Switch hex / ASCII pane</td></tr><tr><td><b>Del</b></td><td>Clear selection</td></tr></table>";
-        QMessageBox::information(this, tr("Keyboard shortcuts"), t);
+        showShortcuts(this, m_allActions, {{"Tab", tr("Switch between hex and text")}, {"Del", tr("Clear the selected bytes")}});
     });
+    A["guide"] = act(tr("Help"), tr("User guide (online)"), "help", {}, [] { openGuide(false); });
     A["about"] = act(tr("Help"), tr("About AST Programmer"), "info", {}, [this] {
         QMessageBox::about(this, tr("About AST Programmer"),
                            tr("<h3>AST Programmer %1</h3><p>A modern STM8 programming workstation.</p>"
@@ -463,7 +474,9 @@ void MainWindow::buildMenus() {
     view->addSeparator();
     view->addActions({A["targetDock"], A["logDock"], A["prodDock"]});
     auto *help = menuBar()->addMenu(tr("&Help"));
-    help->addActions({A["shortcuts"], A["about"]});
+    help->addActions({A["guide"], A["shortcuts"]});
+    help->addSeparator();
+    help->addAction(A["about"]);
 }
 
 void MainWindow::buildToolbar() {
@@ -471,11 +484,8 @@ void MainWindow::buildToolbar() {
     // short labels for toolbar buttons (menus keep the descriptive text)
     A["open"]->setIconText(tr("Open"));
     A["saveArea"]->setIconText(tr("Save"));
-    A["readAll"]->setIconText(tr("Read"));
-    A["program"]->setIconText(tr("Program"));
-    A["verify"]->setIconText(tr("Verify"));
-    A["erase"]->setIconText(tr("Erase"));
-    A["blank"]->setIconText(tr("Blank check"));
+    A["readAll"]->setIconText(tr("Read all"));
+    A["verify"]->setIconText(tr("Compare"));
     auto *tb = addToolBar(tr("Main"));
     tb->setObjectName("mainToolbar");
     tb->setMovable(false);
@@ -494,22 +504,31 @@ void MainWindow::buildToolbar() {
     readMenu->addAction(A["readCurrent"]);
     readBtn->setMenu(readMenu);
     tb->addWidget(readBtn);
-    QAction *prog = A["program"];
-    tb->addAction(prog);
     tb->addAction(A["verify"]);
-    tb->addAction(A["erase"]);
-    tb->addAction(A["blank"]);
+    auto *erase = new QToolButton;
+    erase->setObjectName("eraseMenu");
+    erase->setIcon(Icons::get("erase"));
+    erase->setText(tr("Erase"));
+    erase->setToolTip(tr("Erase or check the memories that are ticked on the left"));
+    erase->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    erase->setPopupMode(QToolButton::InstantPopup);
+    auto *em = new QMenu(erase);
+    em->addActions({A["erase"], A["blank"]});
+    erase->setMenu(em);
+    tb->addWidget(erase);
     tb->addSeparator();
     auto *autoBtn = new QToolButton;
     autoBtn->setDefaultAction(A["auto"]);
     autoBtn->setObjectName("primaryAction");
     autoBtn->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-    tb->addWidget(autoBtn);
+    m_toolbarGo = tb->addWidget(autoBtn);
+    m_toolbarGo->setVisible(false);
     auto *spacer = new QWidget;
     spacer->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
     tb->addWidget(spacer);
     auto *search = new QPushButton(Icons::get("search", Theme::colors().textMuted), tr("Search commands…        Ctrl+K"));
     search->setObjectName("ghost");
+    search->setProperty("uiIcon", "search");
     search->setMinimumWidth(240);
     search->setStyleSheet("text-align:left;");
     connect(search, &QPushButton::clicked, A["palette"], &QAction::trigger);
@@ -525,17 +544,27 @@ void MainWindow::buildDocks() {
         d->setObjectName(name);
         d->setFeatures(QDockWidget::DockWidgetClosable | QDockWidget::DockWidgetMovable | QDockWidget::DockWidgetFloatable);
         d->setWidget(w);
+        setDockTitle(d);
         addDockWidget(area, d);
         return d;
     };
     m_target = new TargetPanel(&m_session);
-    m_targetDock = mkDock(tr("TARGET"), "targetDock", m_target, Qt::LeftDockWidgetArea);
+    m_action = new ActionPanel(tr("  Program && Verify"), tr("Writes the ticked memories to the device and checks them (F5)"));
+    auto *side = new QWidget;
+    side->setObjectName("dockBody");
+    side->setAttribute(Qt::WA_StyledBackground);
+    auto *sl = new QVBoxLayout(side);
+    sl->setContentsMargins(1, 1, 1, 1);
+    sl->setSpacing(0);
+    sl->addWidget(m_target, 1);
+    sl->addWidget(m_action);
+    m_targetDock = mkDock(tr("Target"), "targetDock", side, Qt::LeftDockWidgetArea);
     m_log = new LogView;
-    m_logDock = mkDock(tr("LOG"), "logDock", m_log, Qt::BottomDockWidgetArea);
+    m_logDock = mkDock(tr("Log"), "logDock", m_log, Qt::BottomDockWidgetArea);
     m_production = new ProductionPanel(&m_session);
-    m_prodDock = mkDock(tr("PRODUCTION"), "prodDock", m_production, Qt::RightDockWidgetArea);
+    m_prodDock = mkDock(tr("Production"), "prodDock", m_production, Qt::RightDockWidgetArea);
     m_prodDock->hide();
-    resizeDocks({m_logDock}, {190}, Qt::Vertical);
+    resizeDocks({m_logDock}, {150}, Qt::Vertical);
     m_targetDock->setMinimumWidth(330);
     resizeDocks({m_targetDock}, {340}, Qt::Horizontal);
 }
@@ -572,6 +601,12 @@ void MainWindow::buildStatusBar() {
 void MainWindow::refreshIcons() {
     for (auto it = m_iconNames.begin(); it != m_iconNames.end(); ++it) it.key()->setIcon(Icons::get(it.value()));
     m_actions["auto"]->setIcon(Icons::get("auto", Theme::colors().accentText));
+    if (auto *b = findChild<QToolButton *>("eraseMenu")) b->setIcon(Icons::get("erase"));
+    ui::refreshIcons(this);
+    m_action->refreshTheme();
+    m_production->refreshTheme();
+    for (auto *d : findChildren<Disclosure *>()) d->refreshTheme();
+    for (auto *s : findChildren<EmptyState *>()) s->refreshTheme();
 }
 
 // =============================================================================================
@@ -617,10 +652,38 @@ void MainWindow::updateTitle() {
 
 void MainWindow::updateActions() {
     const bool busy = m_jobs.busy();
-    for (const char *k : {"auto", "readAll", "readCurrent", "program", "verify", "erase", "blank", "test", "unprotect",
+    for (const char *k : {"readAll", "readCurrent", "program", "verify", "erase", "blank", "test", "unprotect",
                           "new", "open", "openProject", "probes"})
         m_actions[k]->setEnabled(!busy);
     m_actions["cancel"]->setEnabled(busy);
+    // What is missing is said where the button is.
+    const ProbeInfo *p = m_session.probe();
+    QStringList parts, empty;
+    QString file;
+    for (AreaKind k : selectedAreas()) {
+        const MemoryArea &a = m_session.area(k);
+        if (k == AreaKind::Option || a.anyDefined()) parts << Devices::areaShortName(k);
+        else empty << Devices::areaShortName(k);
+        if (k != AreaKind::Option && file.isEmpty() && a.anyDefined() && !a.filePath.isEmpty()) file = QFileInfo(a.filePath).fileName();
+    }
+    QString hint;
+    // Ticked together with a memory that is still empty, the option bytes alone are hardly what is wanted.
+    const bool onlyOptions = parts.size() == 1 && selectedAreas().contains(AreaKind::Option);
+    if (onlyOptions && !empty.isEmpty()) parts.clear();
+    if (parts.isEmpty()) hint = empty.isEmpty() ? tr("Tick what to program.") : tr("Open a firmware file to begin.");
+    else if (!p) hint = tr("Plug in an ST-LINK and choose it above.");
+    else {
+        hint = tr("%1  →  %2\n%3").arg(file.isEmpty() ? tr("Edited data") : file, m_session.device().name, parts.join(", "));
+        if (onlyOptions) hint = tr("Option bytes only  →  %1").arg(m_session.device().name);
+        if (p->kind == ProbeInfo::Simulator) hint += tr("\nSimulator: nothing real is programmed.");
+    }
+    const bool automatic = m_autoState != AutoState::Off;
+    if (automatic) hint = tr("Automatic mode is on: every new chip is programmed by itself.");
+    const bool ready = !parts.isEmpty() && p && !automatic;
+    m_action->setReady(ready, hint);
+    m_actions["auto"]->setEnabled(!busy && ready);
+    if (auto *b = findChild<QToolButton *>("eraseMenu")) b->setEnabled(!busy);
+    m_toolbarGo->setVisible(m_targetDock->isHidden());
     auto *h = currentHex();
     m_actions["undo"]->setEnabled(h && h->undoStack()->canUndo());
     m_actions["redo"]->setEnabled(h && h->undoStack()->canRedo());
@@ -660,7 +723,9 @@ void MainWindow::loadSettings() {
     q.stopOnVerifyFail = s.value("seq/stopOnVerifyFail", false).toBool();
     q.autoUnprotect = s.value("seq/autoUnprotect", true).toBool();
     if (!restoreGeometry(s.value("geometry").toByteArray())) resize(1440, 900);
-    restoreState(s.value("windowState").toByteArray());
+    m_target->setMoreOpen(s.value("seq/moreOpen", false).toBool());
+    // Version 2: the main button moved into the left panel, which must not stay hidden from before.
+    restoreState(s.value("windowState").toByteArray(), 2);
     rebuildRecentMenu();
 }
 
@@ -684,7 +749,8 @@ void MainWindow::saveSettings() {
     s.setValue("seq/stopOnVerifyFail", q.stopOnVerifyFail);
     s.setValue("seq/autoUnprotect", q.autoUnprotect);
     if (isWindow()) s.setValue("geometry", saveGeometry()); // inside the shell window that one stores it
-    s.setValue("windowState", saveState());
+    s.setValue("seq/moreOpen", m_target->moreOpen());
+    s.setValue("windowState", saveState(2));
 }
 
 void MainWindow::addRecent(const QString &path) {
@@ -734,6 +800,7 @@ void MainWindow::openPath(const QString &path, int target) {
         return;
     }
     addRecent(path);
+    m_action->clearResult();
     log(LogLevel::Success, tr("Loaded %1").arg(summary));
     toast(summary, LogLevel::Success);
     if (target >= 0) showTab(target);
@@ -872,7 +939,7 @@ void MainWindow::readAreas(QVector<AreaKind> kinds) {
                         m_session.notifyChanged(k);
                     }
                     if (kinds.size() == 1) showTab(int(kinds[0]));
-                    if (*prot) m_target->setConnectionInfo(tr("Read-out protected"), 2);
+                    if (*prot) m_target->setConnectionInfo(tr("Read-out protected"), 2, true);
                 },
                 false);
 }
@@ -1025,7 +1092,7 @@ void MainWindow::programAreas(QVector<AreaKind> kinds, bool fullSequence) {
                                 tr("<b>The device is read-out protected.</b><br><br>To program it, the protection must be removed. "
                                    "The device then <b>mass-erases program memory and data EEPROM</b>.%1")
                                     .arg(todo.contains(AreaKind::Option)
-                                             ? tr("<br><br>Read-out protection is then set as in the Option Bytes tab.")
+                                             ? tr("<br><br>Read-out protection is then set as in the option bytes tab.")
                                              : tr("<br><br>Protection is enabled again after programming.")),
                                 QMessageBox::Cancel, this);
                 auto *go = box.addButton(tr("Unlock && Program"), QMessageBox::DestructiveRole);
@@ -1070,6 +1137,9 @@ void MainWindow::programAreas(QVector<AreaKind> kinds, bool fullSequence) {
                     m_session.area(k).markBaseline();
                     m_session.notifyChanged(k);
                 }
+                // An earlier "not protected" is out of date now.
+                if (!*unlocked && todo.contains(AreaKind::Option) && OptionBytes::readoutProtected(m_session.device(), m_session.area(AreaKind::Option).data))
+                    m_target->setConnectionInfo(tr("Programmed. Read-out protection is on."), 1, true);
                 if (!serialDesc.isEmpty()) m_session.serialization().next += m_session.serialization().step;
             }
             if (production || m_prodDock->isVisible())
@@ -1142,7 +1212,7 @@ void MainWindow::revealDifferences() {
 void MainWindow::eraseAreas(QVector<AreaKind> kinds) {
     kinds.removeAll(AreaKind::Option);
     if (kinds.isEmpty()) {
-        toast(tr("Tick Program Memory and/or Data EEPROM in the sidebar to erase"), LogLevel::Warning);
+        toast(tr("Tick program memory or data EEPROM on the left to erase it"), LogLevel::Warning);
         return;
     }
     QStringList names;
@@ -1250,13 +1320,13 @@ void MainWindow::testConnection() {
                                             *prot ? QObject::tr("read-out PROTECTED") : QObject::tr("not protected")));
     }, [=](bool ok) {
         if (!ok) {
-            m_target->setConnectionInfo(tr("Connection failed — see log"), 2);
+            m_target->setConnectionInfo(tr("No answer from the device. Check the wires and its supply."), 2);
             return;
         }
-        QString v = status->targetVolts >= 0 ? QStringLiteral("%1 V").arg(status->targetVolts, 0, 'f', 2) : QStringLiteral("—");
-        m_target->setConnectionInfo(QStringLiteral("<b>%1</b> · %2 · %3<br>%4").arg(status->name, status->firmware, v,
-                                                                                   *prot ? tr("read-out protected") : tr("unprotected")),
-                                    *prot ? 2 : 1);
+        QString v = status->targetVolts >= 0 ? QStringLiteral("%1 V").arg(status->targetVolts, 0, 'f', 2) : QString();
+        m_target->setConnectionInfo(QStringLiteral("<b>%1</b> · %2%3<br>%4").arg(status->name, status->firmware, v.isEmpty() ? v : QStringLiteral(" · ") + v,
+                                                                                   *prot ? tr("read-out protected") : tr("not protected")),
+                                    *prot ? 2 : 1, *prot);
         MemoryArea &o = m_session.area(AreaKind::Option);
         o.device = *opt;
         o.hasDevice = true;
@@ -1336,10 +1406,17 @@ void MainWindow::closeEvent(QCloseEvent *e) {
 }
 
 void MainWindow::dragEnterEvent(QDragEnterEvent *e) {
-    if (e->mimeData()->hasUrls()) e->acceptProposedAction();
+    if (!e->mimeData()->hasUrls()) return;
+    e->acceptProposedAction();
+    for (auto *p : m_pages) p->setDropHighlight(true);
+}
+
+void MainWindow::dragLeaveEvent(QDragLeaveEvent *) {
+    for (auto *p : m_pages) p->setDropHighlight(false);
 }
 
 void MainWindow::dropEvent(QDropEvent *e) {
+    for (auto *p : m_pages) p->setDropHighlight(false);
     for (const QUrl &u : e->mimeData()->urls())
         if (u.isLocalFile()) openPath(u.toLocalFile());
 }

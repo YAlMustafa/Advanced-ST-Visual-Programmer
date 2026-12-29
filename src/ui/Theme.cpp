@@ -23,8 +23,8 @@ ThemeColors darkColors() {
     c.border = QColor("#252A34");
     c.borderStrong = QColor("#343B48");
     c.text = QColor("#DDE2EA");
-    c.textMuted = QColor("#8C94A4");
-    c.textFaint = QColor("#4E5564");
+    c.textMuted = QColor("#A0A8B7");
+    c.textFaint = QColor("#6C7485");
     c.accent = QColor("#22C3D6");
     c.accentHover = QColor("#4AD3E3");
     c.accentText = QColor("#04161A");
@@ -53,8 +53,8 @@ ThemeColors lightColors() {
     c.border = QColor("#DCE0E6");
     c.borderStrong = QColor("#C3C9D2");
     c.text = QColor("#1A1E26");
-    c.textMuted = QColor("#626B7A");
-    c.textFaint = QColor("#A3AAB6");
+    c.textMuted = QColor("#525B6A");
+    c.textFaint = QColor("#858D9B");
     c.accent = QColor("#0B8EA0");
     c.accentHover = QColor("#0AA2B6");
     c.accentText = QColor("#FFFFFF");
@@ -81,8 +81,8 @@ QMainWindow, QDialog { background: @window; }
 QMainWindow::separator { background: @window; width: 6px; height: 6px; }
 QToolTip { background: @raised; color: @text; border: 1px solid @borderStrong; padding: 6px 8px; border-radius: 6px; }
 
-QMenuBar { background: @window; padding: 2px 6px; }
-QMenuBar::item { padding: 5px 10px; border-radius: 6px; background: transparent; }
+QMenuBar { background: @window; padding: 5px 6px 1px 6px; }
+QMenuBar::item { padding: 8px 11px; border-radius: 6px; background: transparent; }
 QMenuBar::item:selected { background: @input; }
 QMenu { background: @raised; border: 1px solid @borderStrong; border-radius: 8px; padding: 6px; }
 QMenu::item { padding: 6px 28px 6px 12px; border-radius: 5px; }
@@ -102,6 +102,16 @@ QToolButton#primaryAction { background: @accent; color: @accentText; font-weight
 QToolButton#primaryAction:hover { background: @accentHover; }
 QToolButton#primaryAction:disabled { background: @border; color: @textMuted; }
 QToolButton::menu-indicator { image: none; }
+QToolButton#eraseMenu { padding-right: 24px; }
+QToolButton#eraseMenu::menu-indicator { image: url(:/arrow.png); width: 9px; height: 9px; subcontrol-origin: padding; subcontrol-position: right center; right: 9px; }
+QToolButton:focus, QPushButton:focus { border-color: @accent; }
+QToolButton#disclosure { padding: 3px 6px 3px 0; margin-left: -4px; color: @textMuted; font-weight: 600; background: transparent; border-color: transparent; }
+QToolButton#disclosure:hover { color: @text; background: @input; }
+QToolButton#disclosure:focus { border-color: @border; }
+QFrame#segments { background: @input; border: 1px solid @border; border-radius: 9px; }
+QToolButton#segment { padding: 4px 16px; border-radius: 7px; color: @textMuted; font-weight: 600; }
+QToolButton#segment:hover { color: @text; background: transparent; border-color: transparent; }
+QToolButton#segment:checked { background: @accentSoft; border-color: @accent; color: @text; }
 
 QDockWidget { color: @textMuted; font-weight: 600; titlebar-close-icon: none; }
 QDockWidget::title { background: @window; padding: 6px 10px; text-align: left; }
@@ -119,10 +129,14 @@ QPushButton:hover { border-color: @borderStrong; background: @raised; }
 QPushButton:pressed { background: @border; }
 QPushButton:disabled { color: @textFaint; background: @panel; }
 QPushButton:default, QPushButton#primary { background: @accent; color: @accentText; border-color: @accent; font-weight: 600; }
+QDialogButtonBox QPushButton { font-weight: 600; } /* as wide as the bold default button needs */
 QPushButton#primary:hover { background: @accentHover; }
 QPushButton#primary:disabled { background: @border; color: @textMuted; border-color: @border; }
 QPushButton#danger { color: @danger; border-color: @danger; background: transparent; }
 QPushButton#danger:hover { background: @dangerSoft; }
+QPushButton#primary:focus { border-color: @text; }
+QPushButton#link { background: transparent; border: none; color: @accent; padding: 0; text-align: left; }
+QPushButton#link:hover { color: @accentHover; text-decoration: underline; }
 QPushButton#ghost { background: transparent; border-color: transparent; color: @textMuted; padding: 4px 8px; }
 QPushButton#ghost:hover { color: @text; background: @input; }
 
@@ -142,9 +156,9 @@ QComboBox QAbstractItemView { background: @raised; border: 1px solid @borderStro
 QAbstractSpinBox::up-button, QAbstractSpinBox::down-button { width: 0; border: none; }
 
 QCheckBox { spacing: 8px; padding: 2px 0; }
-QCheckBox::indicator { width: 16px; height: 16px; border-radius: 4px; border: 1px solid @borderStrong; background: @input; }
-QCheckBox::indicator:hover { border-color: @accent; }
-QCheckBox::indicator:checked { background: @accent; border-color: @accent; image: url(:/check.svg); }
+QCheckBox::indicator, QAbstractItemView::indicator { width: 16px; height: 16px; border-radius: 4px; border: 1px solid @borderStrong; background: @input; }
+QCheckBox::indicator:hover, QCheckBox::indicator:focus, QAbstractItemView::indicator:hover { border-color: @accent; }
+QCheckBox::indicator:checked, QAbstractItemView::indicator:checked { background: @accent; border-color: @accent; image: url(:/check.svg); }
 QCheckBox:disabled { color: @textFaint; }
 
 QGroupBox { border: 1px solid @border; border-radius: 10px; margin-top: 18px; padding: 12px 10px 10px 10px; background: @raised; }
@@ -172,6 +186,15 @@ QStatusBar::item { border: none; }
 QLabel#muted { color: @textMuted; }
 QLabel#faint { color: @textFaint; }
 QLabel#sectionTitle { color: @textMuted; font-size: 8pt; font-weight: 700; letter-spacing: 1px; }
+QWidget#actionPanel { background: @panel; border-top: 1px solid @border; border-bottom-left-radius: 10px; border-bottom-right-radius: 10px; }
+QLabel#actionHint { color: @textMuted; }
+QLabel#actionText { color: @text; font-weight: 600; }
+QLabel#actionOk { color: @text; background: @okSoft; border: 1px solid @success; border-radius: 8px; padding: 7px 10px; font-weight: 600; }
+QLabel#actionError { color: @text; background: @dangerSoft; border: 1px solid @danger; border-radius: 8px; padding: 7px 10px; }
+QLabel#attention { color: @warning; }
+QFrame#dropZone { border: 2px dashed @borderStrong; border-radius: 12px; background: @raised; }
+QFrame#dropZoneHot { border: 2px dashed @accent; border-radius: 12px; background: @accentSoft; }
+QFrame#emptyState { border: none; background: transparent; }
 QLabel#h1 { font-size: 13pt; font-weight: 600; }
 QLabel#chip { background: @input; border: 1px solid @border; border-radius: 9px; padding: 2px 9px; color: @textMuted; }
 QLabel#chipAccent { background: @accentSoft; border: 1px solid @accent; border-radius: 9px; padding: 2px 9px; color: @text; }

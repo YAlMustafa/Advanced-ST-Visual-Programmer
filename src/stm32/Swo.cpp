@@ -34,7 +34,7 @@ QVector<ItmDecoder::Chunk> ItmDecoder::feed(const QByteArray &raw) {
 
 int startSwo(CortexTarget &t, int coreHz, int baud, uint32_t ports) {
     DebugLink &l = t.link();
-    if (!l.supportsSwo()) throw LinkError(QStringLiteral("This probe cannot receive the SWO trace. Use a ST-LINK with the SWO pin connected."));
+    if (!l.supportsSwo()) throw LinkError(QStringLiteral("This probe cannot receive the SWO trace. Use an ST-LINK with the SWO pin connected."));
     const uint32_t part = l.read32(0xE000ED00) >> 4 & 0xFFF;
     if (part == 0xC20 || part == 0xC60 || part == 0xD20) throw LinkError(QStringLiteral("The %1 core has no SWO trace").arg(t.info().cpu));
     if (coreHz < baud) throw LinkError(QStringLiteral("The SWO rate must be lower than the core clock"));

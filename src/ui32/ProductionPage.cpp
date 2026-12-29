@@ -1,5 +1,5 @@
 #include "ProductionPage.h"
-#include "Ui.h"
+#include "ui/Ui.h"
 #include <QApplication>
 #include <QCheckBox>
 #include <QComboBox>
@@ -42,7 +42,7 @@ ProductionPage::ProductionPage(Engine *engine, QWidget *parent) : QWidget(parent
     m_status = new QLabel;
     m_status->setAlignment(Qt::AlignCenter);
     m_status->setWordWrap(true);
-    m_status->setMinimumHeight(110);
+    m_status->setMinimumHeight(84);
     left->addWidget(m_status);
     auto *buttons = new QHBoxLayout;
     m_go = ui::button("auto", tr("  Program this board"), tr("Uses the files and options of the program page (F5)"), "primary");
@@ -57,6 +57,7 @@ ProductionPage::ProductionPage(Engine *engine, QWidget *parent) : QWidget(parent
     left->addLayout(hh);
     m_history = new QListWidget;
     m_history->setFont(Theme::monoFont(9));
+    m_history->setMinimumHeight(60);
     left->addWidget(m_history, 1);
 
     auto *card = ui::card();

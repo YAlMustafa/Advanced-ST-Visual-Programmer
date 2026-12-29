@@ -10,6 +10,9 @@ class QProgressBar;
 
 namespace ast {
 
+class EmptyState;
+class FittingRow;
+
 class MemoryPage : public QWidget {
     Q_OBJECT
 public:
@@ -20,8 +23,10 @@ public:
     void focusGoto();
     void focusFind();
     void fillDialog();
+    void setDropHighlight(bool on);
 
 signals:
+    void openRequested();
     void loadRequested(ast::AreaKind);
     void saveRequested(ast::AreaKind);
     void readRequested(ast::AreaKind);
@@ -40,6 +45,11 @@ private:
     QProgressBar *m_usage;
     QLineEdit *m_goto, *m_find;
     QComboBox *m_findMode;
+    QWidget *m_frame;
+    FittingRow *m_headRow, *m_statsRow;
+    EmptyState *m_empty;
+    QList<QWidget *> m_tools;             // useless while the memory is empty
+    bool m_manual = false;                // the user wants to type into the empty memory
 };
 
 } // namespace ast

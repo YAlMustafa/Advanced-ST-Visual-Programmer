@@ -1,6 +1,8 @@
 #include "TargetPanel.h"
 #include "Icons.h"
 #include "Theme.h"
+#include "Ui.h"
+#include "Widgets.h"
 #include <QCheckBox>
 #include <QComboBox>
 #include <QCompleter>
@@ -16,11 +18,7 @@
 
 namespace ast {
 
-static QLabel *section(const QString &t) {
-    auto *l = new QLabel(t.toUpper());
-    l->setObjectName("sectionTitle");
-    return l;
-}
+using ui::section;
 
 static QString sizeText(uint32_t bytes) {
     if (bytes >= 1024 && bytes % 1024 == 0) return QStringLiteral("%1 KB").arg(bytes / 1024);
@@ -28,8 +26,6 @@ static QString sizeText(uint32_t bytes) {
 }
 
 TargetPanel::TargetPanel(Session *session, QWidget *parent) : QWidget(parent), m_session(session) {
-    setObjectName("dockBody");
-    setAttribute(Qt::WA_StyledBackground);
     auto *outer = new QVBoxLayout(this);
     outer->setContentsMargins(0, 0, 0, 0);
     auto *scroll = new QScrollArea;
@@ -51,6 +47,7 @@ TargetPanel::TargetPanel(Session *session, QWidget *parent) : QWidget(parent), m
     m_probe->setMinimumHeight(32);
     auto *refresh = new QPushButton(Icons::get("refresh", c.textMuted), QString());
     refresh->setObjectName("ghost");
+    refresh->setProperty("uiIcon", "refresh");
     refresh->setToolTip(tr("Rescan USB for ST-LINK probes"));
     prow->addWidget(m_probe, 1);
     prow->addWidget(refresh);
@@ -59,21 +56,19 @@ TargetPanel::TargetPanel(Session *session, QWidget *parent) : QWidget(parent), m
     m_probeInfo->setObjectName("muted");
     m_probeInfo->setWordWrap(true);
     root->addWidget(m_probeInfo);
-    auto *crow = new QHBoxLayout;
-    m_conn = new QLabel(tr("Not connected yet"));
+    m_conn = new QLabel;
     m_conn->setObjectName("chip");
     m_conn->setWordWrap(true);
-    m_test = new QPushButton(Icons::get("plug", c.textMuted), tr("Test"));
+    m_conn->hide();
+    m_test = ui::button("plug", tr("  Test connection"), {}, "plain");
+    m_test->setMinimumHeight(34);
     m_test->setToolTip(tr("Connect to the target, read voltage and protection state (F9)"));
-    m_unlock = new QPushButton(Icons::get("unlock", c.textMuted), tr("Unlock"));
+    m_unlock = ui::button("unlock", tr("Remove protection…"), {}, "danger");
+    m_unlock->hide(); // appears when a protected device was found
     m_unlock->setToolTip(tr("Remove read-out protection now.\nThe device mass-erases program memory and data EEPROM."));
-    crow->addWidget(m_conn, 1);
-    auto *btns = new QVBoxLayout;
-    btns->setSpacing(4);
-    btns->addWidget(m_test);
-    btns->addWidget(m_unlock);
-    crow->addLayout(btns);
-    root->addLayout(crow);
+    root->addWidget(m_conn);
+    root->addWidget(m_unlock);
+    root->addWidget(m_test);
     connect(refresh, &QPushButton::clicked, this, &TargetPanel::refreshProbesRequested);
     connect(m_test, &QPushButton::clicked, this, &TargetPanel::testConnectionRequested);
     connect(m_unlock, &QPushButton::clicked, this, &TargetPanel::unprotectRequested);
@@ -81,7 +76,7 @@ TargetPanel::TargetPanel(Session *session, QWidget *parent) : QWidget(parent), m
         m_session->setProbe(m_probe->itemData(i).toString());
     });
 
-    root->addSpacing(10);
+    root->addSpacing(4);
     // ------------------------------------------------------------------ device
     root->addWidget(section(tr("Target device")));
     m_device = new QComboBox;
@@ -110,21 +105,20 @@ TargetPanel::TargetPanel(Session *session, QWidget *parent) : QWidget(parent), m
     auto *fl = new QHBoxLayout;
     m_devFamily = new QLabel;
     m_devFamily->setObjectName("chipAccent");
-    fl->addWidget(m_devFamily);
-    fl->addStretch();
-    cl->addLayout(fl);
     m_devLine = new QLabel;
     m_devLine->setObjectName("muted");
     m_devLine->setWordWrap(true);
-    cl->addWidget(m_devLine);
+    fl->addWidget(m_devFamily, 0, Qt::AlignTop);
+    fl->addWidget(m_devLine, 1);
+    cl->addLayout(fl);
     m_devSpecs = new QLabel;
     m_devSpecs->setTextFormat(Qt::RichText);
     cl->addWidget(m_devSpecs);
     root->addWidget(card);
 
-    root->addSpacing(10);
+    root->addSpacing(4);
     // ------------------------------------------------------------------ sequence
-    root->addWidget(section(tr("Program sequence")));
+    root->addWidget(section(tr("What to program")));
     auto *areas = new QFrame;
     areas->setObjectName("card");
     auto *al = new QVBoxLayout(areas);
@@ -137,20 +131,24 @@ TargetPanel::TargetPanel(Session *session, QWidget *parent) : QWidget(parent), m
     root->addWidget(areas);
     m_erase = new QCheckBox(tr("Erase before programming"));
     m_blank = new QCheckBox(tr("Blank check before programming"));
-    m_verify = new QCheckBox(tr("Verify after programming"));
-    m_run = new QCheckBox(tr("Reset && run target when done"));
-    m_hs = new QCheckBox(tr("High-speed SWIM"));
+    m_verify = new QCheckBox(tr("Verify"));
+    m_verify->setToolTip(tr("Reads everything back after programming and compares it"));
+    m_run = new QCheckBox(tr("Start the firmware when done"));
+    m_hs = new QCheckBox(tr("High speed SWIM"));
     m_hs->setToolTip(tr("Faster transfers. Disable if the connection is unreliable (long wires, low voltage)."));
-    root->addWidget(m_erase);
-    root->addWidget(m_blank);
     root->addWidget(m_verify);
+    root->addWidget(m_run);
+    m_more = new Disclosure(tr("More options"));
+    auto *more = m_more->body();
+    more->addWidget(m_erase);
+    more->addWidget(m_blank);
     // What to do when verify finds differences
     auto *diffRow = new QHBoxLayout;
-    diffRow->setContentsMargins(24, 0, 0, 4);
-    auto *diffLbl = new QLabel(tr("On difference"));
+    diffRow->setContentsMargins(0, 0, 0, 0);
+    auto *diffLbl = new QLabel(tr("If verify fails"));
     diffLbl->setObjectName("muted");
     m_onDiff = new QComboBox;
-    m_onDiff->addItem(tr("Continue & highlight"), false);
+    m_onDiff->addItem(tr("Finish, then report"), false);
     m_onDiff->addItem(tr("Stop the sequence"), true);
     m_onDiff->setItemData(0, tr("Verify every area, finish all remaining steps (option bytes, reset & run),\n"
                                 "highlight differing bytes in red and report the failure at the end."), Qt::ToolTipRole);
@@ -159,17 +157,18 @@ TargetPanel::TargetPanel(Session *session, QWidget *parent) : QWidget(parent), m
     m_onDiff->setToolTip(tr("What happens when verify finds bytes that differ from the buffer"));
     diffRow->addWidget(diffLbl);
     diffRow->addWidget(m_onDiff, 1);
-    root->addLayout(diffRow);
-    root->addWidget(m_run);
-    m_autoUnprotect = new QCheckBox(tr("Unlock read-out protection automatically"));
+    m_autoUnprotect = new QCheckBox(tr("Remove read-out protection if set"));
     m_autoUnprotect->setToolTip(tr("On (default): a read-out protected device is unlocked automatically before programming,\n"
                                    "with no confirmation. Unlocking mass-erases program memory and data EEPROM.\n"
                                    "Off: you are asked each time before a protected device is unlocked."));
-    root->addWidget(m_autoUnprotect);
-    root->addWidget(m_hs);
+    more->addWidget(m_autoUnprotect);
+    more->addWidget(m_hs);
+    more->addLayout(diffRow);
+    root->addWidget(m_more);
     connect(m_verify, &QCheckBox::toggled, m_onDiff, &QWidget::setEnabled);
     connect(m_onDiff, qOverload<int>(&QComboBox::currentIndexChanged), this, [this](int i) {
         if (!m_updating) m_session->sequence().stopOnVerifyFail = m_onDiff->itemData(i).toBool();
+        updateSummary();
     });
 
     auto onSeq = [this] {
@@ -182,23 +181,14 @@ TargetPanel::TargetPanel(Session *session, QWidget *parent) : QWidget(parent), m
         s.runAfter = m_run->isChecked();
         s.highSpeed = m_hs->isChecked();
         s.autoUnprotect = m_autoUnprotect->isChecked();
+        updateSummary();
+        emit sequenceChanged();
     };
     for (auto *cb : {m_area[0], m_area[1], m_area[2], m_erase, m_blank, m_verify, m_run, m_hs, m_autoUnprotect})
         connect(cb, &QCheckBox::toggled, this, onSeq);
 
     root->addStretch();
-    m_auto = new QPushButton(Icons::get("auto", c.accentText), tr("  Program && Verify"));
-    m_auto->setObjectName("primary");
-    m_auto->setMinimumHeight(42);
-    m_auto->setToolTip(tr("Run the full sequence on the selected areas (F5)"));
-    root->addWidget(m_auto);
-    auto *hint = new QLabel(tr("F5 runs the sequence · Ctrl+K opens commands"));
-    hint->setObjectName("faint");
-    hint->setAlignment(Qt::AlignCenter);
-    root->addWidget(hint);
-    connect(m_auto, &QPushButton::clicked, this, &TargetPanel::autoProgramRequested);
-
-    setMinimumWidth(290);
+    setMinimumWidth(300);
     refreshDevice();
     refreshSequence();
 }
@@ -219,9 +209,11 @@ void TargetPanel::refreshProbes() {
     m_probe->setCurrentIndex(sel);
     const ProbeInfo *p = m_session->probe();
     const int real = int(std::count_if(probes.begin(), probes.end(), [](const ProbeInfo &x) { return x.kind == ProbeInfo::StLink; }));
-    QString info = p ? p->detail : QString();
-    if (!real) info += tr("<br>No ST-LINK detected — plug one in and press ⟳.");
+    QString info; // the USB address is only interesting with several probes; it is in the list's tooltip
+    if (!real) info = tr("No ST-LINK found. Plug one in and press ⟳. The simulator programs nothing real.");
     m_probeInfo->setText(info);
+    m_probeInfo->setVisible(!info.isEmpty());
+    m_probe->setToolTip(p ? p->detail : QString());
     m_updating = false;
 }
 
@@ -241,12 +233,12 @@ void TargetPanel::refreshDevice() {
     QString t = "<table cellspacing=0 cellpadding=2>";
     t += row(tr("Flash"), sizeText(d.flash.size), hx(d.flash.start));
     t += row(tr("EEPROM"), sizeText(d.eeprom.size), hx(d.eeprom.start));
-    t += row(tr("Options"), sizeText(d.option.size), hx(d.option.start));
     t += row(tr("RAM"), sizeText(d.ramSize));
-    t += row(tr("Block"), QStringLiteral("%1 B").arg(d.blockSize));
+    m_devSpecs->setText(tr("<b>%1</b> flash · <b>%2</b> EEPROM · <b>%3</b> RAM").arg(sizeText(d.flash.size), sizeText(d.eeprom.size), sizeText(d.ramSize)));
+    t += row(tr("Option bytes"), sizeText(d.option.size), hx(d.option.start));
+    t += row(tr("Flash block"), QStringLiteral("%1 B").arg(d.blockSize));
     if (d.pins) t += row(tr("Package"), tr("%1 pins").arg(d.pins));
-    t += "</table>";
-    m_devSpecs->setText(t);
+    m_devSpecs->setToolTip(t + "</table>");
     m_updating = false;
 }
 
@@ -263,17 +255,32 @@ void TargetPanel::refreshSequence() {
     m_onDiff->setCurrentIndex(s.stopOnVerifyFail ? 1 : 0);
     m_onDiff->setEnabled(s.verifyAfter);
     m_updating = false;
+    updateSummary();
 }
 
-void TargetPanel::setConnectionInfo(const QString &html, int state) {
+void TargetPanel::updateSummary() {
+    // Hidden settings must never be a surprise.
+    const auto &s = m_session->sequence();
+    QStringList on;
+    if (s.eraseBefore) on << tr("erases first");
+    if (s.blankCheck) on << tr("blank check");
+    if (s.stopOnVerifyFail) on << tr("stops at a difference");
+    if (!s.autoUnprotect) on << tr("asks before removing protection");
+    if (s.highSpeed) on << tr("high speed");
+    m_more->setSummary(on.isEmpty() ? QString() : tr("In use: %1").arg(on.join(", ")), !on.isEmpty());
+}
+
+void TargetPanel::setMoreOpen(bool on) { m_more->setOpen(on); }
+bool TargetPanel::moreOpen() const { return m_more->isOpen(); }
+
+void TargetPanel::setConnectionInfo(const QString &html, int state, bool isProtected) {
+    ui::setStyleName(m_conn, state == 1 ? "chipOk" : state == 2 ? isProtected ? "chipWarn" : "chipDanger" : "chip");
     m_conn->setText(html);
-    m_conn->setObjectName(state == 1 ? "chipOk" : state == 2 ? "chipDanger" : "chip");
-    m_conn->style()->unpolish(m_conn);
-    m_conn->style()->polish(m_conn);
+    m_conn->setVisible(!html.isEmpty());
+    m_unlock->setVisible(isProtected);
 }
 
 void TargetPanel::setBusy(bool busy) {
-    m_auto->setEnabled(!busy);
     m_test->setEnabled(!busy);
     m_unlock->setEnabled(!busy);
     m_device->setEnabled(!busy);

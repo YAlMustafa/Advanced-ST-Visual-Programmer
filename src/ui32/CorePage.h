@@ -8,6 +8,8 @@ class QTableWidget;
 
 namespace ast {
 
+class EmptyState;
+
 /// Core control: state, registers and an explanation of faults.
 class CorePage : public QWidget {
     Q_OBJECT
@@ -18,6 +20,7 @@ public:
 
 signals:
     void message(int level, const QString &text);
+    void connectRequested();
 
 private:
     void refresh();
@@ -25,6 +28,8 @@ private:
     void updateButtons();
     Engine *m_engine;
     QTableWidget *m_regs;
+    EmptyState *m_empty;
+    QWidget *m_body;
     QLabel *m_state, *m_fault, *m_hint;
     QPushButton *m_buttons[5];
     QTimer m_timer;

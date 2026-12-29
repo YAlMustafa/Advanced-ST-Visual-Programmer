@@ -4,6 +4,8 @@
 #include "ui/HexView.h"
 #include "ui/MainWindow.h"
 #include "ui/Theme.h"
+#include "ui/Widgets.h"
+#include "ui32/ConnectPanel.h"
 #include "ui32/ShellWindow.h"
 #include "ui32/Stm32Window.h"
 #include <QApplication>
@@ -11,6 +13,7 @@
 #include <QComboBox>
 #include <QDialog>
 #include <QDir>
+#include <QDockWidget>
 #include <QElapsedTimer>
 #include <QFile>
 #include <QLabel>
@@ -24,6 +27,7 @@
 #include <QTemporaryDir>
 #include <QThread>
 #include <QTimer>
+#include <QToolButton>
 #include <QTreeWidget>
 #include <cstdio>
 
@@ -107,6 +111,10 @@ int main(int argc, char **argv) {
     auto idle = [&](int ms = 30000) { return waitFor([&] { return !e->busy(); }, ms); };
     CHECK(waitFor([&] { return w.selectConnection("sim"); }, 8000));
     CHECK(button(&w, "Connect") && button(&w, "Connect")->isEnabled()); // usable as soon as something is chosen
+    // the main button says what is missing
+    auto *panel = w.findChild<ActionPanel *>();
+    auto says = [](ActionPanel *p, const QString &t) { return child<QLabel>(p, [&](QLabel *l) { return l->isVisibleTo(p) && l->text().contains(t, Qt::CaseInsensitive); }) != nullptr; };
+    CHECK(panel && !panel->button()->isEnabled() && says(panel, "Add a firmware file"));
     shot("start");
 
     QTemporaryDir dir;
@@ -126,9 +134,19 @@ int main(int argc, char **argv) {
     w.programNow(false, &started);
     CHECK(started && e->busy());
     waitFor([] { return false; }, 400);
+    CHECK(panel->isBusy() && panel->button()->isEnabled() && panel->button()->text().contains("Cancel"));
     shot("programming");
     CHECK(idle());
     CHECK(e->isConnected() && e->lastError().isEmpty() && e->info().deviceId == 0x413);
+    CHECK(!panel->isBusy() && panel->button()->isEnabled() && says(panel, "Done in"));
+    // without the left panel the button is in the toolbar
+    auto *dock = child<QDockWidget>(&w, [](QDockWidget *d) { return d->objectName() == "stm32Connect"; });
+    auto *bar = child<QToolButton>(&w, [](QToolButton *b) { return b->objectName() == "primaryAction"; });
+    CHECK(dock && bar && !bar->isVisible());
+    dock->hide();
+    CHECK(waitFor([&] { return bar->isVisible(); }, 1000));
+    dock->show();
+    CHECK(waitFor([&] { return !bar->isVisible(); }, 1000));
     shot("program");
     const qint64 first = watch.stop();
     std::printf("longest pause of the window while programming: %lld ms\n", first);
@@ -241,11 +259,13 @@ int main(int argc, char **argv) {
     w.openPath(file("wrong.hex", {{0x90000000, "data"}}));
     w.programNow();
     CHECK(idle() && e->lastError().contains("not a memory"));
+    CHECK(says(panel, "not a memory") && button(panel, "Show details"));
     shot("error");
     QTableWidget *files = child<QTableWidget>(&w, [](QTableWidget *x) { return x->columnCount() == 5; });
     files->selectRow(1);
     button(&w, "Remove")->click();
     CHECK(files->rowCount() == 1);
+    CHECK(!says(panel, "not a memory")); // the old result does not belong to the new files
 
     // ---------------------------------------------------------------- production with serial numbers
     w.showTab(5);
@@ -261,7 +281,9 @@ int main(int argc, char **argv) {
     waitFor([] { return false; }, 1500); // the same board must not be programmed twice
     CHECK(next && next->text() == "3");
     shot("production");
+    CHECK(!panel->button()->isEnabled() && says(panel, "Done in")); // boards are programmed by themselves now
     button(&w, "Automatic mode")->click();
+    CHECK(panel->button()->isEnabled());
 
     // ---------------------------------------------------------------- protection: refuse, ask, unlock
     e->run("protect", [](stm32::Target &x, OpContext &c) { x.writeOptions({{"RDP", 0x55}}, c); });
@@ -276,6 +298,32 @@ int main(int argc, char **argv) {
     // ---------------------------------------------------------------- other devices, theme, switching, disconnect
     e->disconnectTarget();
     CHECK(idle() && !e->isConnected());
+    for (int i : {1, 2, 3}) { w.showTab(i); shot(qPrintable(QStringLiteral("empty%1").arg(i))); }
+    w.showTab(0);
+    {   // a failed connection says why, right above "Try again" (nothing is opened here)
+        auto *con = w.findChild<ConnectPanel *>();
+        stm32::ConnectionInfo fake;
+        fake.kind = stm32::ConnectionInfo::StLink;
+        fake.id = "none";
+        fake.name = "ST-LINK/V3";
+        stm32::ConnectionInfo sim;
+        sim.kind = stm32::ConnectionInfo::Simulator;
+        sim.id = "sim";
+        sim.name = "Simulator";
+        CHECK(button(con, "Connect") && !button(con, "Try again"));
+        con->setConnections({fake, sim});
+        con->select("none");
+        con->setError("No answer from the device", true);
+        CHECK(button(con, "Try again") && child<QLabel>(con, [&](QLabel *l) { return l->isVisibleTo(con) && l->text() == "No answer from the device"; }));
+        shot("remedy");
+        con->setConnections({});
+        CHECK(button(con, "No board") && !panel->button()->isEnabled() && says(panel, "Plug in"));
+        shot("noprobe");
+        con->setConnections({fake, sim});
+        con->select("sim");
+        CHECK(panel->button()->isEnabled());
+        w.rescan();
+    }
     w.setSimulatedDevice(0x468);
     w.programNow();
     CHECK(idle());
@@ -286,6 +334,35 @@ int main(int argc, char **argv) {
     shell.setFamily(ShellWindow::Stm8);
     shot("stm8");
     CHECK(shell.windowTitle().contains("STM8"));
+    {   // STM8: option bytes that are ticked together with an empty memory are not written on their own
+        MainWindow &w8 = *shell.stm8();
+        w8.selectProbe("sim");
+        auto *p8 = w8.findChild<ActionPanel *>();
+        auto tick = [&](const char *t, bool on) { child<QCheckBox>(&w8, [&](QCheckBox *c) { return c->text() == t; })->setChecked(on); };
+        tick("Program memory", true);
+        tick("Option bytes", true);
+        CHECK(!p8->button()->isEnabled() && says(p8, "Open a firmware file"));
+        tick("Program memory", false);
+        tick("Data EEPROM", false);
+        CHECK(p8->button()->isEnabled() && says(p8, "Option bytes only"));
+        tick("Option bytes", false);
+        CHECK(!p8->button()->isEnabled() && says(p8, "Tick what"));
+        tick("Program memory", true);
+        tick("Data EEPROM", true);
+        w8.openPath(file("blink.hex", {{0x8000, fw.left(3000)}}));
+        CHECK(p8->button()->isEnabled() && says(p8, "blink.hex"));
+        p8->button()->click();
+        CHECK(p8->isBusy() && waitFor([&] { return !p8->isBusy(); }) && says(p8, "done in"));
+        shot("stm8_done");
+        std::printf("smallest window: %d x %d\n", shell.minimumSizeHint().width(), shell.minimumSizeHint().height());
+        CHECK(shell.minimumSizeHint().width() <= 1280 && shell.minimumSizeHint().height() <= 720);
+        auto *prod = child<QDockWidget>(&w8, [](QDockWidget *d) { return d->objectName() == "prodDock"; });
+        prod->show();
+        waitFor([] { return false; }, 100);
+        std::printf("with the production panel: %d x %d\n", shell.minimumSizeHint().width(), shell.minimumSizeHint().height());
+        CHECK(shell.minimumSizeHint().width() <= 1366 && shell.minimumSizeHint().height() <= 740);
+        prod->hide();
+    }
     shell.setFamily(ShellWindow::Stm32);
     CHECK(shell.windowTitle().contains("STM32"));
 

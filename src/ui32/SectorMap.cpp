@@ -1,5 +1,5 @@
 #include "SectorMap.h"
-#include "Ui.h"
+#include "ui/Ui.h"
 #include <QHelpEvent>
 #include <QPainter>
 #include <QToolTip>

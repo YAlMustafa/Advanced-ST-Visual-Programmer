@@ -15,11 +15,12 @@ const QHash<QString, ushort> &glyphs() {
         {"lock", 0xE72E},    {"unlock", 0xE785},   {"chip", 0xE950},     {"usb", 0xE88E},
         {"log", 0xE9D9},     {"info", 0xE946},     {"warning", 0xE7BA},  {"error", 0xEA39},
         {"goto", 0xE8AD},    {"fill", 0xE771},     {"undo", 0xE7A7},     {"redo", 0xE7A6},
-        {"theme", 0xE793},   {"folder", 0xE8B7},   {"copy", 0xE8C8},     {"clear", 0xE894},
+        {"theme", 0xE793},   {"folder", 0xE8B7},   {"copy", 0xE8C8},     {"clear", 0xE74D},
         {"production", 0xE945}, {"new", 0xE710},   {"project", 0xE8A5},  {"palette", 0xE8A1},
         {"memory", 0xEEA1},  {"options", 0xE9E9},  {"eeprom", 0xE8F1},   {"plug", 0xE703},
         {"close", 0xE711},   {"connect", 0xE703},  {"shield", 0xEA18},   {"keyboard", 0xE765},
         {"export", 0xEDE1},  {"help", 0xE897},     {"hash", 0xE8EC},     {"selectall", 0xE8B3},
+        {"right", 0xE76C},   {"down", 0xE70D},     {"up", 0xE70E},     {"add", 0xE710},      {"drop", 0xE896},
     };
     return g;
 }

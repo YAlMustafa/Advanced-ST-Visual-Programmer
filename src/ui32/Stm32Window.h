@@ -12,6 +12,7 @@ class QTabWidget;
 
 namespace ast {
 
+class ActionPanel;
 class CommandPalette;
 class ConnectPanel;
 class CorePage;
@@ -47,6 +48,7 @@ signals:
 protected:
     void closeEvent(QCloseEvent *e) override;
     void dragEnterEvent(QDragEnterEvent *e) override;
+    void dragLeaveEvent(QDragLeaveEvent *e) override;
     void dropEvent(QDropEvent *e) override;
 
 private:
@@ -82,6 +84,9 @@ private:
     TracePage *m_trace;
     ProductionPage *m_production;
     ConnectPanel *m_connect;
+    ActionPanel *m_action;
+    QAction *m_toolbarGo;
+    QString m_done;                      // what the running job achieved, for the panel
     LogView *m_log;
     CommandPalette *m_palette;
     QDockWidget *m_connectDock, *m_logDock;

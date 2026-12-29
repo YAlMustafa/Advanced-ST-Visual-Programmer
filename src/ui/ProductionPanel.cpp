@@ -10,6 +10,7 @@
 #include <QLineEdit>
 #include <QListWidget>
 #include <QPushButton>
+#include <QScrollArea>
 #include <QSpinBox>
 #include <QStyle>
 #include <QVBoxLayout>
@@ -35,7 +36,15 @@ ProductionPanel::ProductionPanel(Session *session, QWidget *parent) : QWidget(pa
     setObjectName("dockBody");
     setAttribute(Qt::WA_StyledBackground);
     const auto &c = Theme::colors();
-    auto *root = new QVBoxLayout(this);
+    auto *outer = new QVBoxLayout(this);
+    outer->setContentsMargins(1, 1, 1, 1);
+    auto *page = new QScrollArea; // small windows
+    page->setWidgetResizable(true);
+    page->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    auto *content = new QWidget;
+    page->setWidget(content);
+    outer->addWidget(page);
+    auto *root = new QVBoxLayout(content);
     root->setContentsMargins(14, 14, 14, 14);
     root->setSpacing(10);
 
@@ -63,7 +72,7 @@ ProductionPanel::ProductionPanel(Session *session, QWidget *parent) : QWidget(pa
     auto *al = new QVBoxLayout(autoCard);
     al->setContentsMargins(12, 10, 12, 10);
     al->setSpacing(6);
-    m_auto = new QPushButton(Icons::get("auto", c.textMuted), tr("  Auto mode: OFF"));
+    m_auto = new QPushButton(Icons::get("auto", c.textMuted), tr("  Automatic mode"));
     m_auto->setCheckable(true);
     m_auto->setMinimumHeight(40);
     m_auto->setToolTip(tr("Program each chip automatically as soon as it is connected.\n"
@@ -83,7 +92,7 @@ ProductionPanel::ProductionPanel(Session *session, QWidget *parent) : QWidget(pa
     ser->setObjectName("card");
     auto *sl = new QVBoxLayout(ser);
     sl->setContentsMargins(12, 10, 12, 10);
-    m_serEnable = new QCheckBox(tr("Inject serial number"));
+    m_serEnable = new QCheckBox(tr("Write a serial number"));
     sl->addWidget(m_serEnable);
     auto *form = new QFormLayout;
     form->setLabelAlignment(Qt::AlignLeft);
@@ -102,9 +111,9 @@ ProductionPanel::ProductionPanel(Session *session, QWidget *parent) : QWidget(pa
     m_serStep->setRange(1, 1000000);
     form->addRow(tr("Area"), m_serArea);
     form->addRow(tr("Address"), m_serAddr);
-    form->addRow(tr("Size (bytes)"), m_serBytes);
+    form->addRow(tr("Bytes"), m_serBytes);
     form->addRow(tr("Byte order"), m_serEndian);
-    form->addRow(tr("Next value"), m_serNext);
+    form->addRow(tr("Next number"), m_serNext);
     form->addRow(tr("Increment"), m_serStep);
     sl->addLayout(form);
     root->addWidget(ser);
@@ -142,6 +151,7 @@ ProductionPanel::ProductionPanel(Session *session, QWidget *parent) : QWidget(pa
     root->addLayout(hl);
     m_history = new QListWidget;
     m_history->setFont(Theme::monoFont(9));
+    m_history->setMinimumHeight(90);
     root->addWidget(m_history, 1);
     connect(reset, &QPushButton::clicked, this, [this] {
         m_nPass = m_nFail = 0;
@@ -187,6 +197,12 @@ void ProductionPanel::recordResult(bool ok, qint64 ms, const QString &detail) {
     refreshSerial();
 }
 
+void ProductionPanel::refreshTheme() {
+    const auto &c = Theme::colors();
+    m_run->setIcon(Icons::get("auto", c.accentText));
+    m_auto->setIcon(Icons::get("auto", m_auto->isChecked() ? c.accentText : c.textMuted));
+}
+
 void ProductionPanel::setBusy(bool busy) { m_run->setEnabled(!busy && !m_auto->isChecked()); }
 
 void ProductionPanel::setAutoMode(bool on) {
@@ -195,7 +211,7 @@ void ProductionPanel::setAutoMode(bool on) {
         QSignalBlocker b(m_auto);
         m_auto->setChecked(on);
     }
-    m_auto->setText(on ? tr("  Auto mode: ON") : tr("  Auto mode: OFF"));
+    m_auto->setText(on ? tr("  Automatic mode is on") : tr("  Automatic mode"));
     m_auto->setObjectName(on ? "primary" : "");
     m_auto->setIcon(Icons::get("auto", on ? c.accentText : c.textMuted));
     m_auto->style()->unpolish(m_auto);

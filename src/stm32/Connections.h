@@ -29,6 +29,10 @@ struct ConnectSettings {
 namespace Connections {
 QVector<ConnectionInfo> list();
 const ConnectionInfo *find(const QVector<ConnectionInfo> &l, const QString &idOrName);
+/// For the pictures of the guide: the simulator appears as this probe, and real devices are neither
+/// listed nor opened. Every board number is a device of its own; 0: nothing is connected to the probe.
+void useStandIn(const QString &name, const QString &firmware);
+void setStandInBoard(int number);
 std::unique_ptr<Target> open(const ConnectionInfo &info, const ConnectSettings &s);
 }
 

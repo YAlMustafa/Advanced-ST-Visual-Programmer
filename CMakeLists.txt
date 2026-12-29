@@ -78,7 +78,8 @@ qt_add_executable(ASTProgrammer
     src/ui32/ProductionPage.h src/ui32/ProductionPage.cpp
     src/ui32/Stm32Window.h src/ui32/Stm32Window.cpp
     src/ui32/ShellWindow.h src/ui32/ShellWindow.cpp
-    src/ui32/Ui.h
+    src/ui/Ui.h
+    src/ui/Widgets.h src/ui/Widgets.cpp
 )
 target_link_libraries(ASTProgrammer PRIVATE astcore Qt6::Widgets)
 set_target_properties(ASTProgrammer PROPERTIES WIN32_EXECUTABLE ON)
@@ -164,5 +165,5 @@ endforeach()
 if(AST_BUILD_APP)
     add_test(NAME ui32 COMMAND ui32_tests)
     # No window on the screen. The test measures delays, so nothing else may run next to it.
-    set_tests_properties(ui32 PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" RUN_SERIAL TRUE TIMEOUT 180)
+    set_tests_properties(ui32 PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QPA_FONTDIR=$ENV{SystemRoot}/Fonts" RUN_SERIAL TRUE TIMEOUT 180)
 endif()

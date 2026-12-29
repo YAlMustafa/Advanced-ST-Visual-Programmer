@@ -45,16 +45,24 @@ ShellWindow::ShellWindow(QWidget *parent) : QMainWindow(parent) {
 
 QWidget *ShellWindow::familySwitch(Family active) {
     auto *w = new QWidget;
-    auto *l = new QHBoxLayout(w);
-    l->setContentsMargins(0, 2, 8, 2);
+    auto *outer = new QHBoxLayout(w);
+    outer->setContentsMargins(0, 2, 10, 0);
+    auto *box = new QFrame;
+    box->setObjectName("segments");
+    outer->addWidget(box);
+    auto *l = new QHBoxLayout(box);
+    l->setContentsMargins(2, 2, 2, 2);
     l->setSpacing(2);
     for (Family f : {Stm8, Stm32}) {
         auto *b = new QToolButton;
         b->setText(f == Stm8 ? "STM8" : "STM32");
-        b->setObjectName(f == active ? "primaryAction" : "");
+        b->setObjectName("segment");
+        b->setCheckable(true);
+        b->setChecked(f == active);
         b->setToolTip(f == Stm8 ? tr("STM8 devices over SWIM  (Ctrl+Shift+8)") : tr("STM32 devices over SWD, JTAG, UART, USB…  (Ctrl+Shift+3)"));
         b->setFocusPolicy(Qt::NoFocus);
-        connect(b, &QToolButton::clicked, this, [this, f] { setFamily(f); });
+        // Each workspace has its own switch, which always shows that workspace.
+        connect(b, &QToolButton::clicked, this, [this, f, b, active] { b->setChecked(f == active); setFamily(f); });
         if (f != active) b->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | (f == Stm8 ? Qt::Key_8 : Qt::Key_3)));
         l->addWidget(b);
     }

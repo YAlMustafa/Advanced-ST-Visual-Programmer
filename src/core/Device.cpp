@@ -139,9 +139,9 @@ const Device *find(const QString &name) {
 }
 QString areaName(AreaKind k) {
     switch (k) {
-    case AreaKind::Program: return QStringLiteral("Program Memory");
+    case AreaKind::Program: return QStringLiteral("Program memory");
     case AreaKind::Data: return QStringLiteral("Data EEPROM");
-    case AreaKind::Option: return QStringLiteral("Option Bytes");
+    case AreaKind::Option: return QStringLiteral("Option bytes");
     }
     return {};
 }

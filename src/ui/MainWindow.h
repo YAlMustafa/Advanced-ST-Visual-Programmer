@@ -14,6 +14,7 @@ class QDockWidget;
 
 namespace ast {
 
+class ActionPanel;
 class MemoryPage;
 class OptionBytesView;
 class TargetPanel;
@@ -46,6 +47,7 @@ signals:
 protected:
     void closeEvent(QCloseEvent *e) override;
     void dragEnterEvent(QDragEnterEvent *e) override;
+    void dragLeaveEvent(QDragLeaveEvent *e) override;
     void dropEvent(QDropEvent *e) override;
 
 private:
@@ -108,6 +110,8 @@ private:
     MemoryPage *m_pages[2] = {nullptr, nullptr};
     OptionBytesView *m_options = nullptr;
     TargetPanel *m_target = nullptr;
+    ActionPanel *m_action = nullptr;
+    QAction *m_toolbarGo = nullptr;
     ProductionPanel *m_production = nullptr;
     LogView *m_log = nullptr;
     CommandPalette *m_palette = nullptr;

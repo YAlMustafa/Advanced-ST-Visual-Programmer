@@ -10,6 +10,8 @@ class QTreeWidgetItem;
 
 namespace ast {
 
+class EmptyState;
+
 /// Option bytes of the connected device, by name, with plain explanations.
 class OptionsPage : public QWidget {
     Q_OBJECT
@@ -23,6 +25,7 @@ public:
 signals:
     void useWhenProgramming(const QString &text);
     void message(int level, const QString &text);
+    void connectRequested();
 
 protected:
     void showEvent(QShowEvent *e) override;
@@ -42,6 +45,7 @@ private:
     QLineEdit *m_filter;
     QPushButton *m_read, *m_apply, *m_discard, *m_use;
     QLabel *m_hint;
+    EmptyState *m_empty;
     bool m_fresh = false;
 };
 
