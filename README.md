@@ -8,6 +8,10 @@ It is written in C++17 with Qt 6 Widgets.
 the Windows WinUSB API and the SWIM protocol. For STM8 it needs no STVP, no `STVP_CmdLine.exe`, no ST DLLs and no libusb.
 For STM32 it speaks SWD/JTAG, UART and USB DFU itself and uses [device files by ST](#stm32-device-files).
 
+**[Download the latest release](https://github.com/YAlMustafa/Advanced-ST-Visual-Programmer/releases/latest)** for Windows 10 and 11 (64-bit):
+the setup file, or a portable zip that runs without installation. See also
+[what you have to install yourself](#what-you-have-to-install-yourself).
+
 **New here?** The [guide](docs/guide/README.md) shows every step with pictures: [STM8](docs/guide/STM8.md) and
 [STM32](docs/guide/STM32.md), from connecting the ST-LINK to programming one board after another.
 

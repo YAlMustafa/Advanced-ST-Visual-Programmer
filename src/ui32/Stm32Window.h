@@ -6,6 +6,7 @@
 
 class QDockWidget;
 class QLabel;
+class QMenu;
 class QProgressBar;
 class QPushButton;
 class QTabWidget;
@@ -29,7 +30,11 @@ class Stm32Window : public QMainWindow {
 public:
     explicit Stm32Window(QWidget *parent = nullptr);
     void setPersistSettings(bool on) { m_persist = on; }
+    /// A firmware file is added, a project replaces everything. Projects of the other workspace are passed on.
     void openPath(const QString &path);
+    void newProject();
+    bool saveProject(const QString &path);
+    QString projectPath() const { return m_project; }
     void showTab(int i);
     bool selectConnection(const QString &idOrName);
     void setSimulatedDevice(int id);
@@ -44,6 +49,7 @@ public:
 signals:
     void themeToggleRequested();
     void quitRequested();
+    void stm8ProjectOpened(const QString &path);
 
 protected:
     void closeEvent(QCloseEvent *e) override;
@@ -71,6 +77,13 @@ private:
     void verifyFiles();
     void readWholeFlash();
     void openFiles();
+    void openProjectDialog();
+    void saveProjectDialog(bool saveAs);
+    void openProject(const QString &path);
+    void applyProject(const QJsonObject &o, const QString &path);
+    void addRecent(const QString &path);
+    void rebuildRecentMenu();
+    void updateProjectSerial();
     void chooseExternalLoader();
     void loadSettings();
     void saveSettings();
@@ -96,7 +109,9 @@ private:
     QHash<QString, QAction *> m_actions;
     QHash<QAction *, QString> m_iconNames;
     QList<QAction *> m_allActions;
-    QString m_lastDir;
+    QString m_lastDir, m_project;
+    QStringList m_recent;
+    QMenu *m_recentMenu = nullptr;
     QStringList m_externalLoaders;
     bool m_persist = true, m_scanning = false, m_scanAgain = false, m_listStale = false;
 };

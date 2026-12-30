@@ -10,12 +10,13 @@ devices and connections work the same way.
 3. [Program](#3-program)
 4. [Turn on read-out protection](#4-turn-on-read-out-protection)
 5. [Program one board after another](#5-program-one-board-after-another)
-6. [Look at the memory](#6-look-at-the-memory)
-7. [Find out why a firmware crashed](#7-find-out-why-a-firmware-crashed)
-8. [See the output of printf](#8-see-the-output-of-printf)
-9. [Other connections](#9-other-connections)
-10. [If the device does not answer](#10-if-the-device-does-not-answer)
-11. [Command line](#11-command-line)
+6. [Save a project](#6-save-a-project)
+7. [Look at the memory](#7-look-at-the-memory)
+8. [Find out why a firmware crashed](#8-find-out-why-a-firmware-crashed)
+9. [See the output of printf](#9-see-the-output-of-printf)
+10. [Other connections](#10-other-connections)
+11. [If the device does not answer](#11-if-the-device-does-not-answer)
+12. [Command line](#12-command-line)
 
 ---
 
@@ -48,7 +49,7 @@ programming connects by itself.
 
 Drop the file on the window or click **Add files** (`Ctrl+O`). HEX, S19, BIN and ELF files work.
 Several files at once are fine, for example a bootloader and an application. Only ticked files are written.
-The app remembers the files and all settings for the next start.
+The app remembers the files and most settings for the next start. To keep everything together, [save a project](#6-save-a-project).
 
 ![The firmware file in the list, and the button that is now ready](images/stm32_04_file.png)
 
@@ -117,7 +118,25 @@ Open the **Production** tab.
 3. The counters and the history show how many boards passed.
 4. **Write a serial number** gives every board its own number at the address you choose. It counts up only after a board has passed.
 
-## 6. Look at the memory
+## 6. Save a project
+
+Set everything up once and choose **File › Save project** (`Ctrl+Shift+S`), for example as `MyProduct.astp`. The title bar then shows
+its name.
+
+![File menu, Save project and Open project](images/stm32_14_project.png)
+
+A project remembers where the firmware files are, all options for programming, the option bytes with the protection, the settings of
+the connection and the serial number settings.
+
+**Next time**, choose **File › Open project…** (`Ctrl+Shift+O`) or **File › Open recent**. Check that your ST-LINK shows under
+**Connection**, then start **Automatic mode** or press `F5`.
+
+> The project stores where the files are, not a copy of them. Keep them in the same place. If you replace a file with a new
+> build of the same name, the project uses the new one.
+
+With serial numbers, the next number is saved in the project after every board, so no number is used twice.
+
+## 7. Look at the memory
 
 Open the **Memory** tab.
 
@@ -131,7 +150,7 @@ Open the **Memory** tab.
 You can type into the bytes and write them back with **Write changes**. Other data in the same flash sector is kept.
 **Save as…** saves what you see as HEX, S19 or BIN. **Read all** in the toolbar reads the whole flash, for example for a backup.
 
-## 7. Find out why a firmware crashed
+## 8. Find out why a firmware crashed
 
 Open the **Core** tab. It needs an ST-LINK or a J-Link.
 
@@ -143,7 +162,7 @@ Open the **Core** tab. It needs an ST-LINK or a J-Link.
 
 To examine a device that has already crashed, set *Mode* to **Hot plug** before you connect. A reset would erase the traces.
 
-## 8. See the output of printf
+## 9. See the output of printf
 
 The **SWO console** shows what your firmware sends with `ITM_SendChar`. You need an ST-LINK whose **SWO** wire is connected and a
 Cortex-M3 or higher. Set **Core clock** to the clock of your firmware (`SystemCoreClock`) and press **Start**.
@@ -151,7 +170,7 @@ If the text is garbled, this value is wrong.
 
 ![SWO console with the output of a firmware](images/stm32_11_swo.png)
 
-## 9. Other connections
+## 10. Other connections
 
 Choose them in the same **Connection** list.
 
@@ -172,7 +191,7 @@ the app can start the bootloader by itself: choose the wiring under **Bootloader
 
 ![UART connection with its settings](images/stm32_03_uart.png)
 
-## 10. If the device does not answer
+## 11. If the device does not answer
 
 ![Connection failed: reason, settings and Try again](images/stm32_13_no_answer.png)
 
@@ -188,7 +207,7 @@ the app can start the bootloader by itself: choose the wiring under **Bootloader
 | The device is read-out protected | **Remove protection…** in the card. The whole flash is erased |
 | **Program & Verify** is grey | The line above it says what is missing |
 
-## 11. Command line
+## 12. Command line
 
 ```powershell
 astprog stm32 connections

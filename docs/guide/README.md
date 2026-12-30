@@ -6,7 +6,7 @@ AST Programmer has two workspaces. Choose with **STM8 | STM32** at the top right
 | Guide | What it shows |
 |---|---|
 | **[STM8](STM8.md)** | Program an STM8L151G6: program and data file, read-out protection, one chip after another, projects |
-| **[STM32](STM32.md)** | Program an STM32F4: connections, firmware, protection, memory, debugging, one board after another |
+| **[STM32](STM32.md)** | Program an STM32F4: connections, firmware, protection, memory, debugging, one board after another, projects |
 
 ## The window
 

@@ -137,6 +137,7 @@ void ProductionPage::jobFinished(bool ok, const QString &error, qint64 ms) {
         detail = tr("serial number %1").arg(s.next);
         m_serNext->setText(QString::number(s.next + s.step));
         saveSettings(); // never use a number twice, not even after a crash
+        emit serialUsed();
     }
     auto *it = new QListWidgetItem(QStringLiteral("%1  %2  %3 s  %4  %5").arg(QTime::currentTime().toString("HH:mm:ss"), ok ? "PASS" : "FAIL").arg(ms / 1000.0, 5, 'f', 2)
                                        .arg(QString::fromLatin1(m_lastUid.toHex().toUpper()), detail));
@@ -205,6 +206,20 @@ void ProductionPage::updateCounters() {
     m_passL->setText(QString::number(m_pass));
     m_failL->setText(QString::number(m_fail));
     m_yieldL->setText(n ? QStringLiteral("%1%").arg(100.0 * m_pass / n, 0, 'f', n < 100 ? 0 : 1) : QStringLiteral("–"));
+}
+
+QJsonObject ProductionPage::toJson() const {
+    return {{"enabled", m_ser->isChecked()}, {"address", m_serAddr->text()}, {"bytes", m_serBytes->value()},
+            {"format", m_serFormat->currentIndex()}, {"next", m_serNext->text()}, {"step", m_serStep->value()}};
+}
+
+void ProductionPage::fromJson(const QJsonObject &o) {
+    m_ser->setChecked(o["enabled"].toBool());
+    m_serAddr->setText(o["address"].toString("0x0800FFF0"));
+    m_serBytes->setValue(o["bytes"].toInt(4));
+    m_serFormat->setCurrentIndex(o["format"].toInt());
+    m_serNext->setText(o["next"].toString("1"));
+    m_serStep->setValue(o["step"].toInt(1));
 }
 
 void ProductionPage::loadSettings() {

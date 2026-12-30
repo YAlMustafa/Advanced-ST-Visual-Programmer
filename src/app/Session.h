@@ -67,6 +67,9 @@ public:
     void fromJson(const QJsonObject &o);
     QString projectPath() const { return m_projectPath; }
     void setProjectPath(const QString &p) { m_projectPath = p; }
+    /// Writes only the next serial number into the open project; other changes are saved when the user says so.
+    /// Without this, opening the project again would give the same numbers a second time.
+    bool saveNextSerial(QString *error) const;
 
     /// Apply the current serial number to the buffers (returns description) and advance counter.
     QString applySerial(bool advance);

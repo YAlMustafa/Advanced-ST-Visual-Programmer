@@ -9,6 +9,7 @@
 //
 // STM32 devices: astprog stm32 --help
 // Common: --probe <index|sim>  --hs (high-speed SWIM)  -v (debug log)
+#include "Version.h"
 #include "core/HexFile.h"
 #include "core/MemoryArea.h"
 #include "core/OptionBytes.h"
@@ -53,7 +54,7 @@ bool loadInto(MemoryArea &a, const QString &path, QString *err) {
 int main(int argc, char *argv[]) {
     QCoreApplication app(argc, argv);
     QCoreApplication::setApplicationName("astprog");
-    QCoreApplication::setApplicationVersion("1.0.0");
+    QCoreApplication::setApplicationVersion(AST_VERSION);
     if (argc > 1 && qstrcmp(argv[1], "stm32") == 0) return stm32Main(app);
     QCommandLineParser cli;
     cli.setApplicationDescription("AST Programmer command line — native ST-LINK SWIM programmer for STM8.\nFor STM32 devices: astprog stm32 --help");

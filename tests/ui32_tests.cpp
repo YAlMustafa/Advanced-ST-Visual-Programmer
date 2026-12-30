@@ -6,6 +6,8 @@
 #include "ui/Theme.h"
 #include "ui/Widgets.h"
 #include "ui32/ConnectPanel.h"
+#include "ui32/ProductionPage.h"
+#include "ui32/ProgramPage.h"
 #include "ui32/ShellWindow.h"
 #include "ui32/Stm32Window.h"
 #include <QApplication>
@@ -16,7 +18,11 @@
 #include <QDockWidget>
 #include <QElapsedTimer>
 #include <QFile>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QLabel>
+#include <QPlainTextEdit>
 #include <QLineEdit>
 #include <QListWidget>
 #include <QMessageBox>
@@ -354,6 +360,29 @@ int main(int argc, char **argv) {
         p8->button()->click();
         CHECK(p8->isBusy() && waitFor([&] { return !p8->isBusy(); }) && says(p8, "done in"));
         shot("stm8_done");
+        {   // the next serial number is kept in the project; a missing file is said
+            const QString path = dir.filePath("serial8.astp");
+            auto write = [&](const QString &hex) {
+                QFile f(path);
+                CHECK(f.open(QIODevice::WriteOnly));
+                f.write(QJsonDocument(QJsonObject{{"format", "ast-programmer-project"}, {"device", "STM8S103F3"}, {"files", QJsonArray{hex, "", ""}},
+                    {"sequence", QJsonObject{{"areas", QJsonArray{true, true, false}}}},
+                    {"serialization", QJsonObject{{"enabled", true}, {"area", 1}, {"address", 0x4000}, {"bytes", 4}, {"next", "41"}, {"step", "1"}}}}).toJson());
+            };
+            write(dir.filePath("blink.hex"));
+            w8.openPath(path);
+            CHECK(!says(p8, "not found"));
+            p8->button()->click();
+            CHECK(waitFor([&] { return !p8->isBusy(); }) && says(p8, "done in"));
+            QFile f(path);
+            CHECK(f.open(QIODevice::ReadOnly));
+            const QJsonObject o = QJsonDocument::fromJson(f.readAll()).object();
+            f.close();
+            CHECK(o["serialization"].toObject()["next"].toString() == "42" && o["files"].toArray()[0].toString() == dir.filePath("blink.hex"));
+            write(dir.filePath("gone8.hex"));
+            w8.openPath(path);
+            CHECK(child<QPlainTextEdit>(&w8, [](QPlainTextEdit *t) { return t->toPlainText().contains("not found"); }) || child<QLabel>(&shell, [](QLabel *l) { return l->text().contains("File of the project not found"); }));
+        }
         std::printf("smallest window: %d x %d\n", shell.minimumSizeHint().width(), shell.minimumSizeHint().height());
         CHECK(shell.minimumSizeHint().width() <= 1280 && shell.minimumSizeHint().height() <= 720);
         auto *prod = child<QDockWidget>(&w8, [](QDockWidget *d) { return d->objectName() == "prodDock"; });
@@ -415,6 +444,66 @@ int main(int argc, char **argv) {
     CHECK(waitFor([&] { return !e->isConnected() && lost; }, 8000));
     w.programNow();
     CHECK(idle() && e->lastError().isEmpty());
+
+    // ---------------------------------------------------------------- projects
+    {
+        QTemporaryDir dir;
+        const QString project = dir.filePath("MyProduct.astp"), hex = file("motor-control.hex", {{0x08000000, fw}});
+        auto *program = w.findChild<ProgramPage *>();
+        auto *production = w.findChild<ProductionPage *>();
+        auto tick = [&](const char *text) { return child<QCheckBox>(&w, [&](QCheckBox *c) { return c->text().startsWith(text); }); };
+        w.newProject();
+        CHECK(program->files().isEmpty() && program->summary().isEmpty() && w.projectPath().isEmpty());
+        w.openPath(hex);
+        program->setOptionBytes("RDP=0xbb");
+        tick("Keep other data")->setChecked(true);
+        tick("Write a serial number")->setChecked(true);
+        const QJsonObject before = program->toJson(), serial = production->toJson();
+        CHECK(w.saveProject(project));
+        CHECK(w.windowTitle().startsWith("MyProduct"));
+        w.newProject();
+        CHECK(program->files().isEmpty() && !tick("Keep other data")->isChecked() && !tick("Write a serial number")->isChecked());
+        CHECK(!w.windowTitle().startsWith("MyProduct"));
+        w.openPath(project);
+        CHECK(program->toJson() == before && production->toJson() == serial);
+        CHECK(program->files().size() == 1 && program->files()[0].error.isEmpty() && program->job().optionBytes.value("RDP") == 0xBB);
+        CHECK(w.projectPath() == project && w.windowTitle().startsWith("MyProduct"));
+
+        // the next serial number is kept in the project, unsaved changes are not
+        auto saved = [&] { QFile f(project); CHECK(f.open(QIODevice::ReadOnly)); return QJsonDocument::fromJson(f.readAll()); };
+        const QString next = serial["next"].toString();
+        tick("Keep other data")->setChecked(false);
+        program->setOptionBytes({});
+        w.programNow(true);
+        CHECK(idle() && e->lastError().isEmpty());
+        CHECK(saved()["serial"]["next"].toString() == QString::number(next.toULongLong() + 1));
+        CHECK(saved()["program"]["options"]["keepRest"].toBool() && saved()["program"]["optionBytes"].toString() == "RDP=0xbb");
+
+        // a file that is gone: said, and nothing is programmed without it
+        const QString gone = dir.filePath("gone.hex");
+        CHECK(QFile::copy(hex, gone));
+        w.newProject();
+        w.openPath(gone);
+        CHECK(w.saveProject(project) && QFile::remove(gone));
+        w.openPath(project);
+        CHECK(program->files().size() == 1 && !program->files()[0].error.isEmpty());
+        w.programNow();
+        CHECK(!e->busy());
+
+        // projects open in their own workspace
+        const QString stm8 = dir.filePath("stm8.astp"), other = dir.filePath("other.astp");
+        for (const auto &x : {std::pair{stm8, "{\"format\":\"ast-programmer-project\",\"device\":\"STM8L151G6\"}"}, std::pair{other, "{}"}}) {
+            QFile f(x.first);
+            CHECK(f.open(QIODevice::WriteOnly) && f.write(x.second) > 0);
+        }
+        w.openPath(other);
+        CHECK(shell.family() == ShellWindow::Stm32 && w.projectPath() == project);
+        w.openPath(stm8);
+        CHECK(shell.family() == ShellWindow::Stm8 && shell.windowTitle().contains("STM8L151G6"));
+        shell.stm8()->openPath(project);
+        CHECK(shell.family() == ShellWindow::Stm32 && w.projectPath() == project);
+        w.newProject();
+    }
 
     // closing during a job: asks, cancels, ends quickly
     fw[0] = char(~fw[0]);

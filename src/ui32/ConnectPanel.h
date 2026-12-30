@@ -1,5 +1,6 @@
 #pragma once
 #include "Engine.h"
+#include <QJsonObject>
 #include <QWidget>
 
 class QCheckBox;
@@ -27,6 +28,9 @@ public:
     stm32::ConnectSettings settings() const;
     void loadSettings();
     void saveSettings() const;
+    /// The settings of the connection for a project, but not which probe or port is used.
+    QJsonObject toJson() const;
+    void fromJson(const QJsonObject &o);
     void refreshState();
     /// `connecting`: the connection could not be made, so other settings may help.
     void setError(const QString &text, bool connecting = false);

@@ -31,6 +31,9 @@ ShellWindow::ShellWindow(QWidget *parent) : QMainWindow(parent) {
     connect(m_stm32, &QWidget::windowTitleChanged, this, &ShellWindow::updateTitle);
     connect(m_stm8, &MainWindow::themeChanged, m_stm32, &Stm32Window::applyTheme);
     connect(m_stm32, &Stm32Window::themeToggleRequested, m_stm8, &MainWindow::toggleTheme);
+    // A project opens in the workspace it was made in.
+    connect(m_stm8, &MainWindow::stm32ProjectOpened, this, [this](const QString &p) { setFamily(Stm32); m_stm32->openPath(p); });
+    connect(m_stm32, &Stm32Window::stm8ProjectOpened, this, [this](const QString &p) { setFamily(Stm8); m_stm8->openPath(p); });
     connect(m_stm32, &Stm32Window::quitRequested, this, &QWidget::close);
     m_deviceChange = new QTimer(this);
     m_deviceChange->setSingleShot(true);

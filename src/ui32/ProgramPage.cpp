@@ -11,6 +11,7 @@
 #include <QHeaderView>
 #include <QLineEdit>
 #include <QScrollArea>
+#include <QJsonArray>
 #include <QSettings>
 #include <QTableWidget>
 #include <QTimer>
@@ -331,17 +332,46 @@ void ProgramPage::setExternalLoader(const QString &path) {
     if (changed) emit externalLoaderChanged(path);
 }
 
+QVector<ProgramPage::Setting> ProgramPage::settings() const {
+    return {{"eraseChip", m_eraseChip, false}, {"skipSame", m_skipSame, true}, {"verify", m_verify, true}, {"keepRest", m_keepRest, false},
+            {"readback", m_readback, false}, {"run", m_run, true}, {"auto", m_auto, false}, {"unprotect", m_unprotect, false}};
+}
+
+QJsonObject ProgramPage::toJson() const {
+    QJsonObject options;
+    for (const Setting &x : settings()) options[x.key] = x.box->isChecked();
+    QJsonArray files;
+    for (const FirmwareFile &f : m_files) files.append(QJsonObject{{"path", f.path}, {"address", qint64(f.address)}, {"enabled", f.enabled}});
+    return {{"files", files}, {"options", options}, {"optionBytes", m_options->text().trimmed()}, {"externalLoader", m_loader}};
+}
+
+void ProgramPage::fromJson(const QJsonObject &o) {
+    const QJsonObject options = o["options"].toObject();
+    for (const Setting &x : settings()) x.box->setChecked(options[x.key].toBool(x.usual));
+    m_options->setText(o["optionBytes"].toString());
+    const QString loader = o["externalLoader"].toString();
+    if (!loader.isEmpty() && !QFileInfo::exists(loader)) emit message(int(LogLevel::Error), tr("The external loader %1 was not found").arg(QDir::toNativeSeparators(loader)));
+    setExternalLoader(QFileInfo::exists(loader) ? loader : QString());
+    m_files.clear();
+    for (const QJsonValue &v : o["files"].toArray()) {
+        FirmwareFile f;
+        f.path = v["path"].toString();
+        f.address = uint32_t(v["address"].toInteger(0x08000000));
+        f.enabled = v["enabled"].toBool(true);
+        f.load();
+        // A missing file stays in the list, marked as an error: nothing is programmed without it.
+        if (!f.error.isEmpty()) emit message(int(LogLevel::Error), tr("%1: %2").arg(QDir::toNativeSeparators(f.path), f.error));
+        m_files.push_back(f);
+    }
+    rebuildTable();
+    watch();
+    emit filesChanged();
+}
+
 void ProgramPage::loadSettings() {
     QSettings s;
     s.beginGroup("stm32/program");
-    m_eraseChip->setChecked(s.value("eraseChip", false).toBool());
-    m_skipSame->setChecked(s.value("skipSame", true).toBool());
-    m_verify->setChecked(s.value("verify", true).toBool());
-    m_keepRest->setChecked(s.value("keepRest", false).toBool());
-    m_readback->setChecked(s.value("readback", false).toBool());
-    m_run->setChecked(s.value("run", true).toBool());
-    m_auto->setChecked(s.value("auto", false).toBool());
-    m_unprotect->setChecked(s.value("unprotect", false).toBool());
+    for (const Setting &x : settings()) x.box->setChecked(s.value(x.key, x.usual).toBool());
     m_more->setOpen(s.value("moreOpen", false).toBool());
     if (const QString l = s.value("loader").toString(); QFileInfo::exists(l)) setExternalLoader(l);
     const int n = s.beginReadArray("files");
@@ -363,14 +393,7 @@ void ProgramPage::loadSettings() {
 void ProgramPage::saveSettings() const {
     QSettings s;
     s.beginGroup("stm32/program");
-    s.setValue("eraseChip", m_eraseChip->isChecked());
-    s.setValue("skipSame", m_skipSame->isChecked());
-    s.setValue("verify", m_verify->isChecked());
-    s.setValue("keepRest", m_keepRest->isChecked());
-    s.setValue("readback", m_readback->isChecked());
-    s.setValue("run", m_run->isChecked());
-    s.setValue("auto", m_auto->isChecked());
-    s.setValue("unprotect", m_unprotect->isChecked());
+    for (const Setting &x : settings()) s.setValue(x.key, x.box->isChecked());
     s.setValue("loader", m_loader);
     s.setValue("moreOpen", m_more->isOpen());
     s.remove("files");

@@ -1,5 +1,9 @@
 cmake_minimum_required(VERSION 3.21)
-project(ASTProgrammer VERSION 1.0.0 LANGUAGES CXX)
+project(ASTProgrammer VERSION 1.1.0 LANGUAGES CXX)
+configure_file(resources/Version.h.in generated/Version.h @ONLY)
+configure_file(resources/app.rc.in generated/app.rc @ONLY)
+configure_file(resources/app.ico generated/app.ico COPYONLY)
+include_directories(${CMAKE_CURRENT_BINARY_DIR}/generated)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -101,14 +105,14 @@ if(MINGW)
     add_custom_command(
         OUTPUT ${_app_rc_obj}
         COMMAND ${CMAKE_RC_COMPILER} -O coff -i app.rc -o ${_app_rc_obj}
-        WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/resources
-        DEPENDS resources/app.rc resources/app.ico
+        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/generated
+        DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/generated/app.rc resources/app.ico
         COMMENT "Compiling application icon resource"
         VERBATIM)
     set_source_files_properties(${_app_rc_obj} PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE)
     target_sources(ASTProgrammer PRIVATE ${_app_rc_obj})
 elseif(WIN32)
-    target_sources(ASTProgrammer PRIVATE resources/app.rc)
+    target_sources(ASTProgrammer PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated/app.rc)
 endif()
 endif()
 

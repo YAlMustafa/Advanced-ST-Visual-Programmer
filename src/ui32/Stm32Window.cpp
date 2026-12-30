@@ -20,6 +20,8 @@
 #include <QDockWidget>
 #include <QFileDialog>
 #include <QFileInfo>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QLineEdit>
 #include <QListWidget>
 #include <QMenu>
@@ -28,6 +30,7 @@
 #include <QMimeData>
 #include <QProgressBar>
 #include <QRandomGenerator>
+#include <QSaveFile>
 #include <QSettings>
 #include <QStatusBar>
 #include <QTabWidget>
@@ -42,6 +45,9 @@ namespace ast {
 using namespace stm32;
 
 static const char *kFilter = QT_TRANSLATE_NOOP("Stm32Window", "Firmware (*.hex *.ihx *.s19 *.s28 *.s37 *.srec *.mot *.bin *.elf *.axf *.out);;All files (*)");
+
+static const char *kProjectFilter = QT_TRANSLATE_NOOP("Stm32Window", "AST project (*.astp)");
+static const char *kProjectFormat = "ast-programmer-stm32-project";
 
 Stm32Window::Stm32Window(QWidget *parent) : QMainWindow(parent) {
     setAcceptDrops(true);
@@ -131,6 +137,7 @@ Stm32Window::Stm32Window(QWidget *parent) : QMainWindow(parent) {
         showTab(0);
         toast(tr("These option bytes are now written after every programming"), int(LogLevel::Info));
     });
+    connect(m_production, &ProductionPage::serialUsed, this, &Stm32Window::updateProjectSerial);
     connect(m_production, &ProductionPage::programRequested, this, [this](bool *started) { programNow(true, started); });
     connect(m_tabs, &QTabWidget::currentChanged, this, &Stm32Window::updateActions);
 
@@ -235,6 +242,11 @@ QAction *Stm32Window::act(const QString &key, const QString &category, const QSt
 
 void Stm32Window::buildActions() {
     const QString file = tr("File"), target = tr("Target"), core = tr("Core"), view = tr("View"), help = tr("Help");
+    act("new", file, tr("New project"), "new", QKeySequence::New, [this] { newProject(); });
+    act("openProject", file, tr("Open project…"), "project", QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_O), [this] { openProjectDialog(); });
+    act("saveProject", file, tr("Save project"), "save", QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_S), [this] { saveProjectDialog(false); },
+        tr("Save the files, option bytes and all settings, to continue with them another time"));
+    act("saveProjectAs", file, tr("Save project as…"), "", {}, [this] { saveProjectDialog(true); });
     act("open", file, tr("Add firmware files…"), "open", QKeySequence::Open, [this] { openFiles(); });
     act("save", file, tr("Save memory as…"), "save", QKeySequence::Save, [this] { showTab(1); m_memory->saveAs(); }, tr("Save what is shown on the memory page"));
     act("quit", file, tr("Exit"), "", QKeySequence::Quit, [this] { emit quitRequested(); });
@@ -291,8 +303,12 @@ void Stm32Window::buildMenus() {
     auto add = [&](const QString &title, std::initializer_list<const char *> keys) {
         auto *m = menuBar()->addMenu(title);
         for (const char *k : keys) { if (*k) m->addAction(A[k]); else m->addSeparator(); }
+        return m;
     };
-    add(tr("&File"), {"open", "save", "", "quit"});
+    auto *file = add(tr("&File"), {"new", "open", "openProject", "", "saveProject", "saveProjectAs", "save", "", "quit"});
+    m_recentMenu = new QMenu(tr("Open recent"), file);
+    m_recentMenu->setIcon(Icons::get("folder"));
+    file->insertMenu(file->actions().at(3), m_recentMenu);
     add(tr("&Target"), {"connect", "rescan", "", "program", "verify", "", "read", "readFlash", "", "eraseUsed", "eraseChip", "blank", "", "unprotect", "external", "", "auto", "", "cancel"});
     add(tr("&Core"), {"halt", "run", "step", "", "reset", "resetHalt"});
     add(tr("&View"), {"palette", "theme", "", "tab0", "tab1", "tab2", "tab3", "tab4", "tab5", "", "goto", "find", "undo", "redo", "", "connectDock", "logDock"});
@@ -395,7 +411,8 @@ void Stm32Window::toast(const QString &m, int level) {
 void Stm32Window::updateActions() {
     const bool idle = !m_engine->busy(), on = m_engine->isConnected();
     const bool files = std::any_of(m_program->files().begin(), m_program->files().end(), [](const FirmwareFile &f) { return f.enabled; });
-    for (const char *k : {"connect", "read", "readFlash", "eraseChip", "blank", "rescan", "reset", "external", "auto", "open"}) m_actions[k]->setEnabled(idle);
+    for (const char *k : {"connect", "read", "readFlash", "eraseChip", "blank", "rescan", "reset", "external", "auto", "open", "new", "openProject"}) m_actions[k]->setEnabled(idle);
+    if (m_recentMenu) m_recentMenu->setEnabled(idle);
     for (const char *k : {"verify", "eraseUsed"}) m_actions[k]->setEnabled(idle && files);
     // What is missing is said where the button is.
     const QString file = m_program->summary();
@@ -421,7 +438,8 @@ void Stm32Window::updateActions() {
 
 void Stm32Window::updateTitle() {
     const QString dev = m_engine->isConnected() ? ui::deviceName(m_engine->info().name) : tr("STM32");
-    const QString file = m_program->files().isEmpty() ? QString() : QFileInfo(m_program->files().first().path).fileName() + QStringLiteral(" — ");
+    const QString name = !m_project.isEmpty() ? QFileInfo(m_project).completeBaseName() : m_program->files().isEmpty() ? QString() : QFileInfo(m_program->files().first().path).fileName();
+    const QString file = name.isEmpty() ? QString() : name + QStringLiteral(" — ");
     setWindowTitle(QStringLiteral("%1%2 — AST Programmer").arg(file, dev));
     m_device->setText(m_engine->isConnected() ? QStringLiteral("%1  ·  %2").arg(dev, m_engine->info().connection) : tr("not connected"));
 }
@@ -589,9 +607,114 @@ void Stm32Window::openFiles() {
 }
 
 void Stm32Window::openPath(const QString &path) {
+    if (path.endsWith(".astp", Qt::CaseInsensitive)) { openProject(path); return; }
     m_lastDir = QFileInfo(path).absolutePath();
     if (m_persist) QSettings().setValue("stm32/lastDir", m_lastDir);
     m_program->addFile(path);
+}
+
+// ------------------------------------------------------------------------------------------------ projects
+
+void Stm32Window::openProjectDialog() {
+    const QString p = QFileDialog::getOpenFileName(this, tr("Open project"), m_lastDir, tr(kProjectFilter));
+    if (!p.isEmpty()) openPath(p);
+}
+
+void Stm32Window::openProject(const QString &path) {
+    const auto problem = [this](const QString &m) { log(int(LogLevel::Error), m); toast(m, int(LogLevel::Error)); };
+    if (m_engine->busy()) { problem(tr("Wait for the running operation before you open a project")); return; }
+    QFile f(path);
+    if (!f.open(QIODevice::ReadOnly)) { problem(tr("%1: %2").arg(QDir::toNativeSeparators(path), f.errorString())); return; }
+    const QJsonObject o = QJsonDocument::fromJson(f.readAll()).object();
+    const QString format = o["format"].toString();
+    if (format == "ast-programmer-project") { emit stm8ProjectOpened(path); return; }
+    if (format != kProjectFormat) { problem(tr("%1 is not an AST Programmer project").arg(QFileInfo(path).fileName())); return; }
+    applyProject(o, path);
+    addRecent(path);
+    const QString m = tr("Project loaded: %1").arg(QDir::toNativeSeparators(path));
+    log(int(LogLevel::Success), m);
+    // A file that is missing is more important than the good news.
+    for (const FirmwareFile &x : m_program->files())
+        if (!x.error.isEmpty()) { toast(tr("%1: %2").arg(QFileInfo(x.path).fileName(), x.error), int(LogLevel::Error)); return; }
+    toast(m, int(LogLevel::Success));
+}
+
+void Stm32Window::newProject() {
+    if (m_engine->busy()) return;
+    applyProject({}, {});
+    log(int(LogLevel::Info), tr("New project"));
+}
+
+void Stm32Window::applyProject(const QJsonObject &o, const QString &path) {
+    m_production->setAuto(false); // never start with other files than before
+    m_project = path;
+    m_connect->fromJson(o["connection"].toObject());
+    m_program->fromJson(o["program"].toObject());
+    m_production->fromJson(o["serial"].toObject());
+    m_action->clearResult();
+    showTab(0);
+    updateTitle();
+    updateActions();
+}
+
+void Stm32Window::saveProjectDialog(bool saveAs) {
+    QString p = m_project;
+    if (p.isEmpty() || saveAs) {
+        const QString name = !p.isEmpty() ? QFileInfo(p).fileName() : m_program->files().isEmpty() ? tr("STM32") + ".astp" : QFileInfo(m_program->files().first().path).completeBaseName() + ".astp";
+        p = QFileDialog::getSaveFileName(this, tr("Save project"), QDir(m_lastDir).filePath(name), tr(kProjectFilter));
+        if (p.isEmpty()) return;
+    }
+    saveProject(p);
+}
+
+bool Stm32Window::saveProject(const QString &path) {
+    const QJsonObject o{{"format", kProjectFormat}, {"version", 1}, {"connection", m_connect->toJson()}, {"program", m_program->toJson()}, {"serial", m_production->toJson()}};
+    QSaveFile f(path);
+    if (!f.open(QIODevice::WriteOnly) || f.write(QJsonDocument(o).toJson()) < 0 || !f.commit()) {
+        QMessageBox::warning(this, tr("Save failed"), tr("%1: %2").arg(QDir::toNativeSeparators(path), f.errorString()));
+        return false;
+    }
+    m_project = path;
+    addRecent(path);
+    updateTitle();
+    log(int(LogLevel::Success), tr("Project saved: %1").arg(QDir::toNativeSeparators(path)));
+    toast(tr("Project saved"), int(LogLevel::Success));
+    return true;
+}
+
+void Stm32Window::updateProjectSerial() {
+    // Only the number: other changes are saved when the user says so. Without this, opening the project
+    // again would give the same numbers a second time.
+    if (m_project.isEmpty()) return;
+    QFile in(m_project);
+    QJsonObject o = in.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(in.readAll()).object() : QJsonObject();
+    in.close();
+    QJsonObject s = o["serial"].toObject();
+    if (o["format"].toString() != kProjectFormat || !s["enabled"].toBool()) return;
+    s["next"] = m_production->toJson()["next"];
+    o["serial"] = s;
+    QSaveFile f(m_project);
+    if (!f.open(QIODevice::WriteOnly) || f.write(QJsonDocument(o).toJson()) < 0 || !f.commit())
+        log(int(LogLevel::Warning), tr("The next serial number could not be saved in the project: %1").arg(f.errorString()));
+}
+
+void Stm32Window::addRecent(const QString &path) {
+    m_recent.removeAll(path);
+    m_recent.prepend(path);
+    while (m_recent.size() > 10) m_recent.removeLast();
+    m_lastDir = QFileInfo(path).absolutePath();
+    if (m_persist) { QSettings s; s.setValue("stm32/recentProjects", m_recent); s.setValue("stm32/lastDir", m_lastDir); }
+    rebuildRecentMenu();
+}
+
+void Stm32Window::rebuildRecentMenu() {
+    m_recentMenu->clear();
+    for (const QString &p : std::as_const(m_recent)) {
+        auto *a = m_recentMenu->addAction(QFileInfo(p).fileName());
+        a->setToolTip(QDir::toNativeSeparators(p));
+        connect(a, &QAction::triggered, this, [this, p] { openPath(p); });
+    }
+    if (m_recent.isEmpty()) m_recentMenu->addAction(tr("(empty)"))->setEnabled(false);
 }
 
 void Stm32Window::chooseExternalLoader() {
@@ -637,6 +760,8 @@ void Stm32Window::loadSettings() {
     m_connect->loadSettings();
     m_program->loadSettings();
     m_production->loadSettings();
+    m_recent = s.value("stm32/recentProjects").toStringList();
+    rebuildRecentMenu();
     // Version 2: the main button moved into the left panel, which must not stay hidden from before.
     restoreState(s.value("stm32/windowState").toByteArray(), 2);
 }

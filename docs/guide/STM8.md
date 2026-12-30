@@ -125,7 +125,7 @@ The title bar now shows the project name.
 ![The title bar shows the project name](images/stm8_13_saved.png)
 
 A project remembers the device, where the program and data files are, the option bytes with the protection, what to program
-with all options, and the serial number settings.
+with all options, and the serial number settings. The next serial number is saved in it after every chip, so no number is used twice.
 
 ## 9. Next time
 

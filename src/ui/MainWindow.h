@@ -43,6 +43,7 @@ public:
 
 signals:
     void themeChanged();
+    void stm32ProjectOpened(const QString &path);
 
 protected:
     void closeEvent(QCloseEvent *e) override;

@@ -336,4 +336,5 @@ def main():
         print(f"{page}: {len(ids[page])} sections, {text.count('<figure>')} pictures")
 
 
-main()
+if __name__ == "__main__":
+    main()

@@ -9,7 +9,7 @@
 #define MyAppExeFile   "ASTProgrammer.exe"
 #define MyAppName      "AST Programmer"
 #ifndef MyAppVersion
-  #define MyAppVersion "1.0.0"
+  #define MyAppVersion "1.1.0"
 #endif
 #define MyAppPublisher "Y. AlMustafa"
 #define MyAppId        "CC1FD60A-1F5E-441F-80BB-3D6B2F6092AA"

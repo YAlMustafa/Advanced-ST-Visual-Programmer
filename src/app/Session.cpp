@@ -2,6 +2,8 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
+#include <QJsonDocument>
+#include <QSaveFile>
 
 namespace ast {
 
@@ -171,6 +173,21 @@ QJsonObject Session::toJson() const {
     ser["step"] = QString::number(m_serial.step);
     o["serialization"] = ser;
     return o;
+}
+
+bool Session::saveNextSerial(QString *error) const {
+    if (m_projectPath.isEmpty()) return true;
+    QFile in(m_projectPath);
+    QJsonObject o = in.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(in.readAll()).object() : QJsonObject();
+    in.close();
+    QJsonObject ser = o["serialization"].toObject();
+    if (o["format"].toString() != "ast-programmer-project" || !ser["enabled"].toBool()) return true;
+    ser["next"] = QString::number(m_serial.next);
+    o["serialization"] = ser;
+    QSaveFile f(m_projectPath);
+    if (f.open(QIODevice::WriteOnly) && f.write(QJsonDocument(o).toJson()) >= 0 && f.commit()) return true;
+    if (error) *error = f.errorString();
+    return false;
 }
 
 void Session::fromJson(const QJsonObject &o) {

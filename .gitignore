@@ -3,3 +3,5 @@ dist/
 *.user
 .qtcreator/
 board-backups/
+docs/guide-with-videos/
+tools/video/

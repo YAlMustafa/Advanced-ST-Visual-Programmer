@@ -218,6 +218,26 @@ ConnectSettings ConnectPanel::settings() const {
     return s;
 }
 
+QJsonObject ConnectPanel::toJson() const {
+    return {{"port", m_port->currentData().toInt()}, {"speed", m_speed->currentData().toInt()}, {"mode", m_mode->currentData().toInt()},
+            {"reset", m_reset->currentData().toInt()}, {"ap", m_ap->currentData().toInt()}, {"baud", m_baud->currentData().toInt()},
+            {"lines", m_lines->currentData().toInt()}, {"hint", m_hint->currentData().toInt()}, {"bridge", m_bridge->text()}};
+}
+
+void ConnectPanel::fromJson(const QJsonObject &o) {
+    selectData(m_port, o["port"].toInt(0));
+    selectData(m_speed, o["speed"].toInt(4000));
+    selectData(m_mode, o["mode"].toInt(0));
+    selectData(m_reset, o["reset"].toInt(0));
+    selectData(m_ap, o["ap"].toInt(-1));
+    selectData(m_baud, o["baud"].toInt(115200));
+    selectData(m_lines, o["lines"].toInt(0));
+    m_wantedHint = o["hint"].toInt(0); // the list of devices may still be loading
+    selectData(m_hint, m_wantedHint);
+    m_bridge->setText(o["bridge"].toString());
+    updateSummary();
+}
+
 void ConnectPanel::loadSettings() {
     QSettings s;
     s.beginGroup("stm32/connection");

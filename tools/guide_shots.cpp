@@ -8,6 +8,7 @@
 // tools/annotate_guide.py then adds the title bar and numbered callouts.
 //
 //   astguide.exe -platform offscreen:configfile=tools/guide_screen.json stm8|stm32 <out> <example-dir>
+#include "Version.h"
 #include "hw/Probe.h"
 #include "hw/Simulator.h"
 #include "stm32/Connections.h"
@@ -673,6 +674,15 @@ void stm32Shots(const QDir &ex) {
     wait(300);
     waitUntil([&] { return !e->busy(); });
 
+    // ------------------------------------------------------------------ project
+    w->showTab(0);
+    QAction *saveAct = findAction(w, "Save project");
+    QMenu *fileMenu = openMenu(w, "File", saveAct);
+    shot(win, "stm32_14_project", "Save everything as a project",
+         {{fileMenu ? menuItemRect(win, fileMenu, saveAct) : QRect(), "Save project (Ctrl+Shift+S)"}, {fileMenu ? menuItemRect(win, fileMenu, findAction(w, "Open project…")) : QRect(), "Next time: Open project…"}});
+    if (fileMenu) fileMenu->hide();
+    w->menuBar()->setActiveAction(nullptr);
+
     // ------------------------------------------------------------------ the device does not answer
     stm32::Connections::setStandInBoard(0);
     w->showTab(0);
@@ -699,7 +709,7 @@ int main(int argc, char *argv[]) {
     QApplication::setOrganizationName("AST-GuideShots");
     QApplication::setApplicationName("AST Programmer " + args[1]);
     QSettings().clear();
-    QApplication::setApplicationVersion("1.0.0");
+    QApplication::setApplicationVersion(AST_VERSION);
     QApplication::setWindowIcon(Icons::appIcon());
     g_out = QDir(args[2]);
     g_out.mkpath("raw");

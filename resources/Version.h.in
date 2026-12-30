@@ -1,0 +1,2 @@
+// Made by CMake. The version is set in one place: project(... VERSION ...) in CMakeLists.txt
+#define AST_VERSION "@PROJECT_VERSION@"

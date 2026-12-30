@@ -1,3 +1,4 @@
+#include "Version.h"
 #include "ui/MainWindow.h"
 #include "ui32/ShellWindow.h"
 #include "ui32/Stm32Window.h"
@@ -16,7 +17,7 @@ int main(int argc, char *argv[]) {
     QApplication app(argc, argv);
     QApplication::setOrganizationName("AST");
     QApplication::setApplicationName("AST Programmer");
-    QApplication::setApplicationVersion("1.0.0");
+    QApplication::setApplicationVersion(AST_VERSION);
     QApplication::setWindowIcon(ast::Icons::appIcon());
 
     QCommandLineParser cli;

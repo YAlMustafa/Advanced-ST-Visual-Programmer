@@ -21,6 +21,7 @@
 #include <QMenu>
 #include <QVBoxLayout>
 #include <QFileInfo>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QLabel>
 #include <QMenuBar>
@@ -784,12 +785,19 @@ void MainWindow::openPath(const QString &path, int target) {
         QFile f(path);
         if (!f.open(QIODevice::ReadOnly)) { toast(f.errorString(), LogLevel::Error); return; }
         const auto doc = QJsonDocument::fromJson(f.readAll());
+        if (doc["format"].toString() == "ast-programmer-stm32-project") { emit stm32ProjectOpened(path); return; }
         if (doc["format"].toString() != "ast-programmer-project") { toast(tr("Not an AST Programmer project"), LogLevel::Error); return; }
         m_session.fromJson(doc.object());
         m_session.setProjectPath(path);
         addRecent(path);
         refreshAll();
         log(LogLevel::Success, tr("Project loaded: %1").arg(path));
+        for (const QJsonValue &v : doc["files"].toArray()) {
+            if (v.toString().isEmpty() || QFileInfo::exists(v.toString())) continue;
+            const QString m = tr("File of the project not found: %1").arg(QDir::toNativeSeparators(v.toString()));
+            log(LogLevel::Error, m);
+            toast(m, LogLevel::Error);
+        }
         return;
     }
     QString err;
@@ -1140,7 +1148,11 @@ void MainWindow::programAreas(QVector<AreaKind> kinds, bool fullSequence) {
                 // An earlier "not protected" is out of date now.
                 if (!*unlocked && todo.contains(AreaKind::Option) && OptionBytes::readoutProtected(m_session.device(), m_session.area(AreaKind::Option).data))
                     m_target->setConnectionInfo(tr("Programmed. Read-out protection is on."), 1, true);
-                if (!serialDesc.isEmpty()) m_session.serialization().next += m_session.serialization().step;
+                if (!serialDesc.isEmpty()) {
+                    m_session.serialization().next += m_session.serialization().step;
+                    QString problem;
+                    if (!m_session.saveNextSerial(&problem)) log(LogLevel::Warning, tr("The next serial number could not be saved in the project: %1").arg(problem));
+                }
             }
             if (production || m_prodDock->isVisible())
                 m_production->recordResult(ok, started->elapsed(), ok ? (serialDesc.isEmpty() ? tr("ok") : serialDesc) : tr("see log"));

@@ -1,6 +1,7 @@
 #pragma once
 #include "Engine.h"
 #include "stm32/ProgramJob.h"
+#include <QJsonObject>
 #include <QWidget>
 
 class QCheckBox;
@@ -26,11 +27,16 @@ public:
     bool autoMode() const { return m_state != State::Off; }
     void loadSettings();
     void saveSettings() const;
+    /// The serial number settings for a project.
+    QJsonObject toJson() const;
+    void fromJson(const QJsonObject &o);
 
 signals:
     /// The window runs its program job and calls jobFinished(); started = false when nothing could start.
     void programRequested(bool *started);
     void message(int level, const QString &text);
+    /// A serial number was used: the next one has to be remembered.
+    void serialUsed();
 
 private:
     enum class State { Off, Waiting, Programming, Removal };

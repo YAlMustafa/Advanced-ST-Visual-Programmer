@@ -15,11 +15,12 @@ namespace {
 QString shortSerial(const QString &s) { return s.size() > 16 ? s.left(6) + QStringLiteral("…") + s.right(6) : s; }
 
 /// The simulated chips keep their contents while the program runs.
-std::shared_ptr<SimChip> simChip(int id) {
+/// Every simulated device exists once. The boards of the stand-in are different chips of the same type.
+std::shared_ptr<SimChip> simChip(int id, int board = 0) {
     static QHash<int, std::shared_ptr<SimChip>> chips;
     static QMutex mutex;
     QMutexLocker lock(&mutex);
-    auto &c = chips[id];
+    auto &c = chips[id + board * 0x10000];
     if (!c) c = std::make_shared<SimChip>(*Database::instance().load(id), id == 0x413 ? 1024 : 128, SimChip::modelFor(id));
     return c;
 }
@@ -143,7 +144,7 @@ const ConnectionInfo *find(const QVector<ConnectionInfo> &l, const QString &key)
 }
 
 std::unique_ptr<Target> open(const ConnectionInfo &info, const ConnectSettings &s) {
-    if (!g_standInName.isEmpty()) return std::make_unique<CortexTarget>(std::make_unique<StandInLink>(simChip(s.simDevice), s.simRealTime), s.debug);
+    if (!g_standInName.isEmpty()) return std::make_unique<CortexTarget>(std::make_unique<StandInLink>(simChip(s.simDevice, g_standInBoard), s.simRealTime), s.debug);
     switch (info.kind) {
     case ConnectionInfo::StLink: return std::make_unique<CortexTarget>(std::make_unique<StLinkDebug>(info.usb), s.debug);
     case ConnectionInfo::JLink: return std::make_unique<CortexTarget>(std::make_unique<JLinkDebug>(info.usb.serial.toUInt()), s.debug);

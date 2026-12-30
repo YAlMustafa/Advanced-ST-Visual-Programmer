@@ -1,6 +1,7 @@
 #pragma once
 #include "Engine.h"
 #include "stm32/ProgramJob.h"
+#include <QJsonObject>
 #include <QWidget>
 
 class QCheckBox;
@@ -33,6 +34,9 @@ public:
     void refreshTheme();
     void loadSettings();
     void saveSettings() const;
+    /// Files, options and option bytes for a project. An empty object gives an empty page with the usual options.
+    QJsonObject toJson() const;
+    void fromJson(const QJsonObject &o);
     QString externalLoader() const { return m_loader; }
     void setBusy(bool busy);
     void refreshPlan();
@@ -49,6 +53,8 @@ public slots:
     void setExternalLoader(const QString &path);
 
 private:
+    struct Setting { const char *key; QCheckBox *box; bool usual; };
+    QVector<Setting> settings() const;
     void rebuildTable();
     void removeSelected();
     void watch();

@@ -109,12 +109,13 @@ dialog a { display: grid; place-items: center; min-height: 100%; padding: 16px; 
 <a href="#3-program">3. Program</a>
 <a href="#4-turn-on-read-out-protection">4. Turn on read-out protection</a>
 <a href="#5-program-one-board-after-another">5. Program one board after another</a>
-<a href="#6-look-at-the-memory">6. Look at the memory</a>
-<a href="#7-find-out-why-a-firmware-crashed">7. Find out why a firmware crashed</a>
-<a href="#8-see-the-output-of-printf">8. See the output of printf</a>
-<a href="#9-other-connections">9. Other connections</a>
-<a href="#10-if-the-device-does-not-answer">10. If the device does not answer</a>
-<a href="#11-command-line">11. Command line</a>
+<a href="#6-save-a-project">6. Save a project</a>
+<a href="#7-look-at-the-memory">7. Look at the memory</a>
+<a href="#8-find-out-why-a-firmware-crashed">8. Find out why a firmware crashed</a>
+<a href="#9-see-the-output-of-printf">9. See the output of printf</a>
+<a href="#10-other-connections">10. Other connections</a>
+<a href="#11-if-the-device-does-not-answer">11. If the device does not answer</a>
+<a href="#12-command-line">12. Command line</a>
 <a href="#not-supported">Not supported</a>
 </nav>
 <main>
@@ -142,7 +143,7 @@ dialog a { display: grid; place-items: center; min-height: 100%; padding: 16px; 
 </tbody>
 </table>
 <h2 id="2-add-the-firmware">2. Add the firmware</h2>
-<p>Drop the file on the window or click <strong>Add files</strong> (<kbd>Ctrl+O</kbd>). HEX, S19, BIN and ELF files work. Several files at once are fine, for example a bootloader and an application. Only ticked files are written. The app remembers the files and all settings for the next start.</p>
+<p>Drop the file on the window or click <strong>Add files</strong> (<kbd>Ctrl+O</kbd>). HEX, S19, BIN and ELF files work. Several files at once are fine, for example a bootloader and an application. Only ticked files are written. The app remembers the files and most settings for the next start. To keep everything together, <a href="#6-save-a-project">save a project</a>.</p>
 <figure><a href="images/stm32_04_file.png"><img src="images/stm32_04_file.png" alt="The firmware file in the list, and the button that is now ready" width="1400" height="956"></a></figure>
 <p class="note"><strong><code>.bin</code> files have no addresses.</strong> Set the address in the list. <code>0x08000000</code> is the start of the flash.</p>
 <h2 id="3-program">3. Program</h2>
@@ -198,7 +199,14 @@ dialog a { display: grid; place-items: center; min-height: 100%; padding: 16px; 
 <li>The counters and the history show how many boards passed.</li>
 <li><strong>Write a serial number</strong> gives every board its own number at the address you choose. It counts up only after a board has passed.</li>
 </ol>
-<h2 id="6-look-at-the-memory">6. Look at the memory</h2>
+<h2 id="6-save-a-project">6. Save a project</h2>
+<p>Set everything up once and choose <strong>File › Save project</strong> (<kbd>Ctrl+Shift+S</kbd>), for example as <code>MyProduct.astp</code>. The title bar then shows its name.</p>
+<figure><a href="images/stm32_14_project.png"><img src="images/stm32_14_project.png" alt="File menu, Save project and Open project" width="1400" height="956"></a></figure>
+<p>A project remembers where the firmware files are, all options for programming, the option bytes with the protection, the settings of the connection and the serial number settings.</p>
+<p><strong>Next time</strong>, choose <strong>File › Open project…</strong> (<kbd>Ctrl+Shift+O</kbd>) or <strong>File › Open recent</strong>. Check that your ST-LINK shows under <strong>Connection</strong>, then start <strong>Automatic mode</strong> or press <kbd>F5</kbd>.</p>
+<p class="note">The project stores where the files are, not a copy of them. Keep them in the same place. If you replace a file with a new build of the same name, the project uses the new one.</p>
+<p>With serial numbers, the next number is saved in the project after every board, so no number is used twice.</p>
+<h2 id="7-look-at-the-memory">7. Look at the memory</h2>
 <p>Open the <strong>Memory</strong> tab.</p>
 <figure><a href="images/stm32_09_memory.png"><img src="images/stm32_09_memory.png" alt="Memory page with a part of the flash" width="1400" height="956"></a></figure>
 <ol>
@@ -208,7 +216,7 @@ dialog a { display: grid; place-items: center; min-height: 100%; padding: 16px; 
 <li><strong>Compare with file…</strong> marks every byte that differs from a file.</li>
 </ol>
 <p>You can type into the bytes and write them back with <strong>Write changes</strong>. Other data in the same flash sector is kept. <strong>Save as…</strong> saves what you see as HEX, S19 or BIN. <strong>Read all</strong> in the toolbar reads the whole flash, for example for a backup.</p>
-<h2 id="7-find-out-why-a-firmware-crashed">7. Find out why a firmware crashed</h2>
+<h2 id="8-find-out-why-a-firmware-crashed">8. Find out why a firmware crashed</h2>
 <p>Open the <strong>Core</strong> tab. It needs an ST-LINK or a J-Link.</p>
 <figure><a href="images/stm32_10_core.png"><img src="images/stm32_10_core.png" alt="Core page with registers and fault analysis" width="1400" height="956"></a></figure>
 <ol>
@@ -217,10 +225,10 @@ dialog a { display: grid; place-items: center; min-height: 100%; padding: 16px; 
 <li><strong>Fault analysis</strong> explains a hard fault in words.</li>
 </ol>
 <p>To examine a device that has already crashed, set <em>Mode</em> to <strong>Hot plug</strong> before you connect. A reset would erase the traces.</p>
-<h2 id="8-see-the-output-of-printf">8. See the output of printf</h2>
+<h2 id="9-see-the-output-of-printf">9. See the output of printf</h2>
 <p>The <strong>SWO console</strong> shows what your firmware sends with <code>ITM_SendChar</code>. You need an ST-LINK whose <strong>SWO</strong> wire is connected and a Cortex-M3 or higher. Set <strong>Core clock</strong> to the clock of your firmware (<code>SystemCoreClock</code>) and press <strong>Start</strong>. If the text is garbled, this value is wrong.</p>
 <figure><a href="images/stm32_11_swo.png"><img src="images/stm32_11_swo.png" alt="SWO console with the output of a firmware" width="1400" height="956"></a></figure>
-<h2 id="9-other-connections">9. Other connections</h2>
+<h2 id="10-other-connections">10. Other connections</h2>
 <p>Choose them in the same <strong>Connection</strong> list.</p>
 <table>
 <thead><tr><th>Connection</th><th>What you need</th></tr></thead>
@@ -236,7 +244,7 @@ dialog a { display: grid; place-items: center; min-height: 100%; padding: 16px; 
 <p>All except the debug probes and the simulator use the bootloader inside the device. Start it first: set <strong>BOOT0</strong> high and reset the board. Memory, option bytes and production work there too; <strong>Core</strong> and <strong>SWO console</strong> need a debug probe.</p>
 <p>For <strong>UART</strong>, choose the COM port and, under <strong>Settings</strong>, the baud rate. If DTR and RTS of your adapter are wired to BOOT0 and NRST, the app can start the bootloader by itself: choose the wiring under <strong>Bootloader</strong>.</p>
 <figure><a href="images/stm32_03_uart.png"><img src="images/stm32_03_uart.png" alt="UART connection with its settings" width="1400" height="956"></a></figure>
-<h2 id="10-if-the-device-does-not-answer">10. If the device does not answer</h2>
+<h2 id="11-if-the-device-does-not-answer">11. If the device does not answer</h2>
 <figure><a href="images/stm32_13_no_answer.png"><img src="images/stm32_13_no_answer.png" alt="Connection failed: reason, settings and Try again" width="1400" height="956"></a></figure>
 <ol>
 <li>The red field says what is wrong. Check the wires and the power of the board first.</li>
@@ -253,7 +261,7 @@ dialog a { display: grid; place-items: center; min-height: 100%; padding: 16px; 
 <tr><td><strong>Program &amp; Verify</strong> is grey</td><td>The line above it says what is missing</td></tr>
 </tbody>
 </table>
-<h2 id="11-command-line">11. Command line</h2>
+<h2 id="12-command-line">12. Command line</h2>
 <div class="code"><pre><code>astprog stm32 connections
 astprog stm32 info
 astprog stm32 program boot.bin@0x08000000 app.hex --set RDP=0xBB
